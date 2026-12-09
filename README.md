@@ -15,7 +15,6 @@
 4. `app.pyw` 增加 `/api/health` 探测路由，及根目录静态文件路由（让 `runtime.js` 也能被后端模式加载）。**不影响原有功能。**
 5. 7 个会调接口的 iframe 子页（`led-design.html`、`led-design-plus.html`、`led-design-plusA.html`、`led-design20260807.html`、`search.html`、`settings.html`、`welcome.html`）在 `<head>` 注入 `<script src="../static/js/runtime.js"></script>`。前端模式下它们复用父页的 Pyodide；后端模式下只透传，无副作用。
 
-> 登录与权限继续沿用原方案：`static/data/users.json`（明文密码）+ `static/data/menus.json`。按你的要求不考虑泄露问题。
 
 ## 本地运行
 
