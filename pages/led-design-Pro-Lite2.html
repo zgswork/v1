@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>LED显示屏结构设计 Pro Lite</title>
+        <style>
+            :root {
+                --bg: #0c1220;
+                --bg2: #1a2332;
+                --panel: rgba(15, 23, 42, .92);
+                --panel2: #16213a;
+                --line: rgba(94, 234, 212, .2);
+                --line2: rgba(94, 234, 212, .38);
+                --accent: #38bdf8;
+                --grad: linear-gradient(135deg, #0ea5e9, #06b6d4);
+                --text: #e2e8f0;
+                --muted: #94a3b8;
+                --panel-width: 420px;
+                --panel-collapsed-width: 48px;
+            }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0
+            }
+            body {
+                font-family: "Segoe UI", "Microsoft YaHei", Tahoma, sans-serif;
+                background: linear-gradient(135deg, var(--bg), var(--bg2));
+                background-attachment: fixed;
+                color: var(--text);
+                min-height: 100vh;
+                overflow: hidden;
+                font-size: 13px;
+            }
+            .app {
+                display: flex;
+                width: 100vw;
+                height: 100vh
+            }
+            /* ===== 侧栏 ===== */
+            .panel-wrap {
+                flex: 0 0 var(--panel-width);
+                min-width: var(--panel-width);
+                height: 100vh;
+                background: var(--panel);
+                border-right: 1px solid var(--line);
+                display: flex;
+                flex-direction: column;
+                transition: flex .3s ease, min-width .3s ease;
+                z-index: 5;
+            }
+            .panel-wrap.collapsed {
+                flex: 0 0 var(--panel-collapsed-width);
+                min-width: var(--panel-collapsed-width)
+            }
+            .panel-head {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 9px 10px;
+                border-bottom: 1px solid var(--line);
+                background: rgba(15, 23, 42, .7);
+            }
+            .panel-head h1 {
+                font-size: 14px;
+                font-weight: 700;
+                background: linear-gradient(to right, #0ea5e9, #06b6d4);
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+                white-space: nowrap;
+            }
+            .tag {
+                font-size: 10px;
+                color: var(--muted);
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                padding: 1px 6px;
+                white-space: nowrap
+            }
+            .fold {
+                margin-left: auto;
+                width: 24px;
+                height: 24px;
+                flex: none;
+                border: 1px solid var(--line2);
+                border-radius: 5px;
+                background: var(--panel2);
+                color: var(--accent);
+                cursor: pointer;
+            }
+            .tabs {
+                display: flex;
+                border-bottom: 1px solid var(--line);
+                padding: 0 6px;
+                flex: none;
+                overflow-x: auto
+            }
+            .tab {
+                background: none;
+                border: 0;
+                border-bottom: 2px solid transparent;
+                color: var(--muted);
+                padding: 9px 11px;
+                cursor: pointer;
+                white-space: nowrap;
+                font-size: 13px;
+            }
+            .tab.active {
+                color: var(--accent);
+                border-bottom-color: var(--accent)
+            }
+            .body {
+                flex: 1;
+                overflow-y: auto;
+                padding: 10px 12px 16px
+            }
+            .page {
+                display: none
+            }
+            .page.active {
+                display: block
+            }
+            /* ===== 表单行 ===== */
+            .group {
+                margin: 0 0 14px;
+                min-width: 0
+            }
+            .row {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                width: 100%;
+                gap: 6px;
+                margin-bottom: 6px;
+                min-width: 0
+            }
+            .row>label {
+                flex: 0 0 56px;
+                color: #7dd3fc;
+                font-size: .75rem;
+                white-space: nowrap
+            }
+            .row>input[type="text"],
+            .row>input[type="number"],
+            .row>select {
+                flex: 1;
+                min-width: 28px
+            }
+            .row>input[type="checkbox"] {
+                flex: none
+            }
+            .row>input[type="color"] {
+                flex: 0 0 52px
+            }
+            .row>input[type="range"] {
+                flex: 1;
+                min-width: 0
+            }
+            .row .rangeVal {
+                flex: none;
+                width: 46px
+            }
+            [hidden] {
+                display: none !important
+            }
+            input[type="text"],
+            input[type="number"],
+            select {
+                width: 100%;
+                height: 34px;
+                padding: 4px 6px;
+                background: rgba(2, 6, 23, .6);
+                border: 1px solid rgba(94, 234, 212, .25);
+                border-radius: 6px;
+                color: #f0f9ff;
+                font-size: .8rem;
+                color-scheme: dark;
+                outline: none;
+                transition: .2s;
+            }
+            select option {
+                background: #16213a;
+                color: #f0f9ff
+            }
+            input:focus,
+            select:focus {
+                border-color: #38bdf8;
+                box-shadow: 0 0 0 2px rgba(56, 189, 248, .25)
+            }
+            input[readonly] {
+                background: #2a2a3a !important;
+                color: #8899aa !important;
+                cursor: not-allowed
+            }
+            input[type="color"] {
+                height: 28px;
+                padding: 0;
+                background: transparent;
+                border: 2px solid rgba(94, 234, 212, .3);
+                border-radius: 8px;
+                cursor: pointer;
+            }
+            input[type="checkbox"] {
+                width: 16px;
+                height: 16px;
+                accent-color: #06b6d4
+            }
+            .row>label:has(input[type="checkbox"]) {
+                flex: none;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                color: var(--text);
+                font-size: .8rem;
+                cursor: pointer;
+            }
+            input[type="range"] {
+                width: 100%;
+                height: 4px;
+                background: rgba(94, 234, 212, .2);
+                border-radius: 4px;
+                -webkit-appearance: none;
+                appearance: none;
+                outline: none;
+            }
+            input[type="range"]::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                width: 14px;
+                height: 14px;
+                border-radius: 50%;
+                background: #38bdf8;
+                cursor: pointer;
+            }
+            input[type="range"]::-moz-range-thumb {
+                width: 14px;
+                height: 14px;
+                border: 0;
+                border-radius: 50%;
+                background: #38bdf8;
+                cursor: pointer;
+            }
+            .rangeVal {
+                color: #e2e8f0;
+                font-size: .8rem;
+                text-align: right;
+                min-width: 44px
+            }
+            /* ===== 按钮 ===== */
+            .appearance-btn {
+                padding: 6px 16px;
+                background: rgba(56, 189, 248, .15);
+                border: 1px solid rgba(56, 189, 248, .3);
+                border-radius: 6px;
+                color: #38bdf8;
+                font-size: .85rem;
+                cursor: pointer;
+                transition: .2s;
+            }
+            .appearance-btn:hover {
+                background: rgba(56, 189, 248, .3)
+            }
+            #btnResetColor {
+                width: 100%
+            }
+            button.act {
+                border: 0;
+                border-radius: 5px;
+                padding: 7px 12px;
+                color: #fff;
+                background: var(--grad);
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            button.act.alt {
+                background: var(--panel2);
+                border: 1px solid var(--line2);
+                color: var(--accent)
+            }
+            button.act:hover {
+                filter: brightness(1.12)
+            }
+            .calc {
+                margin-top: 7px;
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                background: rgba(22, 33, 58, .55);
+                padding: 6px 8px;
+                font-size: 11px;
+                color: var(--muted);
+                line-height: 1.65;
+                max-height: 92px;
+                overflow: auto;
+            }
+            .calc b {
+                color: var(--text);
+                font-weight: 600
+            }
+            /* ===== 三维视图 ===== */
+            .view {
+                flex: 1;
+                height: 100vh;
+                min-height: 100vh;
+                position: relative;
+                min-width: 0;
+                overflow: hidden
+            }
+            #three {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%
+            }
+            #three canvas {
+                display: block
+            }
+            .hud {
+                position: absolute;
+                left: 12px;
+                top: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                pointer-events: none;
+                background: rgba(15, 23, 42, .82);
+                border: 1px solid var(--line2);
+                border-radius: 6px;
+                padding: 6px 9px;
+            }
+            .hud .title {
+                color: var(--accent);
+                font-size: 13px;
+                font-weight: 700;
+                text-shadow: 0 1px 4px #000
+            }
+            .hud .sub {
+                color: var(--muted);
+                font-size: 11px;
+                width: fit-content
+            }
+            .tools {
+                position: absolute;
+                right: 12px;
+                top: 12px;
+                display: flex;
+                gap: 5px;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                max-width: 420px;
+            }
+            .tools button {
+                background: rgba(15, 23, 42, .8);
+                border: 1px solid var(--line2);
+                color: var(--accent);
+                border-radius: 4px;
+                padding: 5px 8px;
+                font-size: 11px;
+                cursor: pointer;
+            }
+            .tools button:hover {
+                background: #16213a
+            }
+            .legend {
+                position: absolute;
+                left: 12px;
+                bottom: 12px;
+                background: rgba(15, 23, 42, .78);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 6px 9px;
+                font-size: 11px;
+                color: var(--muted);
+                line-height: 1.7;
+                pointer-events: none;
+            }
+            .legend i {
+                display: inline-block;
+                width: 9px;
+                height: 9px;
+                border-radius: 2px;
+                margin-right: 5px
+            }
+            .toast {
+                position: absolute;
+                left: 50%;
+                bottom: 22px;
+                transform: translateX(-50%);
+                background: rgba(15, 23, 42, .94);
+                border: 1px solid var(--line2);
+                color: var(--text);
+                border-radius: 6px;
+                padding: 8px 14px;
+                font-size: 12px;
+                opacity: 0;
+                transition: opacity .25s;
+                pointer-events: none;
+                z-index: 20;
+            }
+            .toast.show {
+                opacity: 1
+            }
+            /* ===== 折叠态 ===== */
+            .collapsed .body,
+            .collapsed .tabs,
+            .collapsed .tag {
+                display: none
+            }
+            .collapsed .panel-head {
+                flex-direction: column;
+                padding: 8px 6px
+            }
+            .collapsed .panel-head h1 {
+                writing-mode: vertical-rl;
+                max-height: 70vh
+            }
+            .collapsed .fold {
+                margin: 0
+            }
+            /* ===== 关于页 ===== */
+            .about p {
+                line-height: 1.75;
+                color: var(--muted);
+                margin-bottom: 7px
+            }
+            .about b {
+                color: var(--accent)
+            }
+            .about ul {
+                padding-left: 18px;
+                color: var(--muted);
+                line-height: 1.8
+            }
+            .about h3 {
+                color: var(--accent);
+                font-size: 13px;
+                margin: 10px 0 4px
+            }
+            /* ===== 外观页 ===== */
+            .draw-actions {
+                display: flex;
+                gap: 6px;
+                margin-bottom: 9px
+            }
+            .appearance-block {
+                border-top: 1px solid var(--line);
+                padding-top: 8px;
+                margin-top: 8px
+            }
+            .appearance-block h4 {
+                color: var(--accent);
+                font-size: 12px;
+                margin-bottom: 6px
+            }
+            .texture-row {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                margin-bottom: 6px;
+                flex-wrap: wrap
+            }
+            .texture-row input[type="file"] {
+                flex: 1;
+                min-width: 0;
+                color: var(--text);
+                font-size: 11px
+            }
+            .texture-row .appearance-btn,
+            .texture-row button {
+                flex: none
+            }
+            .arrow-pad {
+                display: grid;
+                grid-template-columns: repeat(3, 20px);
+                grid-template-rows: repeat(3, 16px);
+                gap: 2px;
+                justify-content: center;
+                margin-top: 6px;
+            }
+            .arrow-pad button {
+                box-sizing: border-box;
+                width: 100%;
+                height: 100%;
+                background: var(--panel2);
+                border: 1px solid var(--line2);
+                color: var(--accent);
+                border-radius: 3px;
+                font-size: 9px;
+                line-height: 1;
+                cursor: pointer;
+            }
+            .arrow-pad .arrow-up {
+                grid-column: 2;
+                grid-row: 1
+            }
+            .arrow-pad .arrow-left {
+                grid-column: 1;
+                grid-row: 2
+            }
+            .arrow-pad .arrow-center {
+                grid-column: 2;
+                grid-row: 2
+            }
+            .arrow-pad .arrow-right {
+                grid-column: 3;
+                grid-row: 2
+            }
+            .arrow-pad .arrow-down {
+                grid-column: 2;
+                grid-row: 3
+            }
+            .arrow-pad[hidden] {
+                display: none
+            }
+            .overlay-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 66px;
+                grid-template-rows: 28px 28px;
+                gap: 4px 6px;
+                align-items: center;
+            }
+            .overlay-grid>input[type="text"] {
+                grid-column: 1;
+                grid-row: 1;
+                height: 28px;
+                font-family: "Microsoft YaHei", sans-serif;
+                font-size: 14px;
+            }
+            .overlay-controls {
+                grid-column: 1;
+                grid-row: 2;
+                display: grid;
+                grid-template-columns: repeat(5, 1fr);
+                gap: 4px;
+                min-width: 0;
+            }
+            .overlay-controls>select,
+            .overlay-controls>input,
+            .overlay-controls>button {
+                width: 100%;
+                min-width: 0;
+                height: 28px;
+                padding: 2px 4px;
+                font-size: 11px;
+            }
+            .overlay-controls>input[type="color"] {
+                padding: 0
+            }
+            .overlay-controls>button {
+                background: rgba(56, 189, 248, .15);
+                border: 1px solid rgba(56, 189, 248, .3);
+                border-radius: 6px;
+                color: #38bdf8;
+                cursor: pointer;
+            }
+            .overlay-controls>button:hover {
+                background: rgba(56, 189, 248, .3)
+            }
+            .overlay-grid .arrow-pad {
+                grid-column: 2;
+                grid-row: 1/3;
+                margin: 0;
+                align-self: center
+            }
+            .draw-inline {
+                margin-bottom: 14px
+            }
+        </style>
+    </head>
+    <body>
+        <div class="app">
+            <!-- ================= 左侧参数面板 ================= -->
+            <aside class="panel-wrap" id="panelWrap">
+                <div class="panel-head">
+                    <h1>LED结构设计 Pro Lite</h1>
+                    <span class="tag">by 笙</span>
+                    <button class="fold" id="foldBtn" title="折叠 / 展开">◀</button>
+                </div>
+                <nav class="tabs" id="tabs">
+                    <button class="tab active" data-page="base">参数</button>
+                    <button class="tab" data-page="view">外观</button>
+                    <button class="tab" data-page="about">关于</button>
+                </nav>
+                <div class="body">
+                    <!-- 参数页 -->
+                    <section class="page active" id="page-base">
+                        <div class="group">
+                            <div class="row">
+                                <label>长度组合</label><input id="dycz" type="text" value="960*10+1280" title="格式：单元长度*数量，多段用 + 连接，数量为1可简化为单元长度，例如 960*10+1280">
+                                <label>高度组合</label><input id="dygz" type="text" value="960*10+800" title="格式：单元高度*数量，多段用 + 连接，数量为1可简化为单元高度，例如 960*10+800">
+                            </div>
+                            <div class="row">
+                                <label>显示长度</label><input id="xscd" type="text" readonly>
+                                <label>显示高度</label><input id="xsgd" type="text" readonly>
+                            </div>
+                            <div class="row">
+                                <label>单元厚度</label><input id="dyhd" type="number" step="any" value="100" title="模组类20~30，箱体类40~200，自由填写">
+                                <label>屏体厚度</label><input id="pthd" type="number" step="any" value="800">
+                            </div>
+                        </div>
+                        <div class="group">
+                            <div class="row">
+                                <label>包边上边</label><input id="bbsb" type="number" step="any" value="200">
+                                <label>包边下边</label><input id="bbxb" type="number" step="any" value="200">
+                            </div>
+                            <div class="row">
+                                <label>包边左边</label><input id="bbzb" type="number" step="any" value="200">
+                                <label>包边右边</label><input id="bbyb" type="number" step="any" value="200">
+                            </div>
+                        </div>
+                        <div class="draw-inline">
+                            <div class="group">
+                                <div class="draw-actions">
+                                    <button class="act alt" id="btnReset">恢复默认</button>
+                                    <button class="act" id="btnDxf">导出 DXF</button>
+                                </div>
+                                <div class="calc" id="calc">等待计算…</div>
+                            </div>
+                        </div>
+                    </section>
+                    <!-- 外观页 -->
+                    <section class="page" id="page-view">
+                        <div class="group">
+                            <div class="row">
+                                <label>模组颜色</label><input id="moduleColor" type="color" value="#aaccff">
+                                <label>包边颜色</label><input id="frameColor" type="color" value="#c7c7c7">
+                                <label>背景颜色</label><input id="bgColor" type="color" value="#000000">
+                                <button class="appearance-btn" id="btnResetColor">重置颜色</button>
+                            </div>
+                        </div>
+                        <div class="group">
+                            <div class="row">
+                                <label title="俯仰角">X</label>
+                                <input id="rotX" type="range" min="-180" max="180" step="1" value="20">
+                                <span class="rangeVal" id="v_rotX">20°</span>
+                            </div>
+                            <div class="row">
+                                <label title="方位角">Y</label>
+                                <input id="rotY" type="range" min="-180" max="180" step="1" value="30">
+                                <span class="rangeVal" id="v_rotY">30°</span>
+                            </div>
+                            <div class="row">
+                                <label>缩放</label>
+                                <input id="zoom" type="range" min="0.1" max="8" step="0.1" value="1">
+                                <span class="rangeVal" id="v_zoom">1x</span>
+                            </div>
+                            <div class="row" id="rowRotateSpeed" hidden>
+                                <label>转速</label>
+                                <input id="rotateSpeed" type="range" min="0.1" max="20" step="0.1" value="2">
+                                <span class="rangeVal" id="v_rotateSpeed">2</span>
+                            </div>
+                        </div>
+                        <div class="group">
+                            <div class="row">
+                                <label><input id="showGrid" type="checkbox">显示网格</label>
+                                <label><input id="showAxes" type="checkbox">显示坐标</label>
+                                <label><input id="spin" type="checkbox">自动旋转</label>
+                                <label><input id="ortho" type="checkbox" checked>正交模式</label>
+                                <label><input id="showEdges" type="checkbox" checked>显示边线</label>
+                            </div>
+                        </div>
+                        <div class="appearance-block">
+                            <div class="texture-row">
+                                <input type="file" id="textureUpload" accept="image/*" title="点击选择图片文件上传">
+                                <button class="appearance-btn" id="clearTextureBtn" hidden>清除贴图</button>
+                            </div>
+                        </div>
+                        <div class="appearance-block">
+                            <div class="overlay-grid">
+                                <input type="text" id="overlayText" placeholder="输入显示文字…">
+                                <div class="overlay-controls" id="overlayControls" hidden>
+                                    <select id="overlayTextFont" title="字体">
+                                        <option value="Microsoft YaHei" selected>微软雅黑</option>
+                                        <option value="SimSun">宋体</option>
+                                        <option value="SimHei">黑体</option>
+                                        <option value="KaiTi">楷体</option>
+                                        <option value="FangSong">仿宋</option>
+                                        <option value="LiSu">隶书</option>
+                                        <option value="YouYuan">幼圆</option>
+                                        <option value="Arial">Arial</option>
+                                        <option value="Times New Roman">Times New Roman</option>
+                                    </select>
+                                    <input type="color" id="overlayTextColor" value="#ffffff" title="文字颜色">
+                                    <select id="overlayTextSize" title="文字大小">
+                                        <option value="12">12</option>
+                                        <option value="16">16</option>
+                                        <option value="20">20</option>
+                                        <option value="24">24</option>
+                                        <option value="32">32</option>
+                                        <option value="40">40</option>
+                                        <option value="48" selected>48</option>
+                                        <option value="64">64</option>
+                                        <option value="80">80</option>
+                                        <option value="96">96</option>
+                                        <option value="128">128</option>
+                                        <option value="160">160</option>
+                                        <option value="200">200</option>
+                                    </select>
+                                    <input id="overlayTextRatio" type="number" min="0" step="any" value="1"
+                                        title="文字宽高比">
+                                    <button id="clearTextBtn" title="清除文字">清除文字</button>
+                                </div>
+                                <div class="arrow-pad" id="overlayArrows" hidden>
+                                    <button class="arrow-up" data-dir="up" title="上移">▲</button>
+                                    <button class="arrow-left" data-dir="left" title="左移">◀</button>
+                                    <button class="arrow-center" data-dir="center" title="居中">●</button>
+                                    <button class="arrow-right" data-dir="right" title="右移">▶</button>
+                                    <button class="arrow-down" data-dir="down" title="下移">▼</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <!-- 关于页 -->
+                    <section class="page about" id="page-about">
+                        <p><b>三维视图：</b>改动任意参数立即重建右侧模型。鼠标拖动旋转、滚轮缩放；外观页可调颜色、视角和显示开关。</p>
+                        <p><b>DXF：</b>在工作台环境导出完整工程图；单独打开本文件时导出屏示意图 DXF（R12）。</p>
+                        <h3>计算口径</h3>
+                        <ul>
+                            <li>显示长度/高度分别由长度/高度组合串累计得出</li>
+                            <li>组合: + 分组，每组为单元长度 * 数量，数量为1时可省略</li>
+                            <li>长度组合：自左向右；高度组合：自下向上</li>
+                            <li>总长(宽) = 左包边 + 显示长度 + 右包边</li>
+                            <li>总高 = 下包边 + 显示高度 + 上包边</li>
+                        </ul>
+                    </section>
+                </div>
+            </aside>
+            <!-- ================= 右侧三维视图 ================= -->
+            <main class="view">
+                <div id="three"></div>
+                <div class="hud">
+                    <div class="title">LED 显示屏外观模型</div>
+                    <div class="sub" id="modelStatus">初始化中…</div>
+                </div>
+                <div class="tools">
+                    <button data-view="axo">轴测</button>
+                    <button data-view="front">正视</button>
+                    <button data-view="side">侧视</button>
+                    <button data-view="top">俯视</button>
+                    <button id="btnGrid">网格</button>
+                    <button id="btnEdges">边线</button>
+                    <button id="btnShot">截图</button>
+                    <button id="btnFit">适配</button>
+                </div>
+                <div class="legend" id="legend"></div>
+                <div class="toast" id="toast"></div>
+            </main>
+        </div>
+        <!-- ============ 1. 核心：计算 ============ -->
+        <script>
+            window.LEDPRO_CORE = (function () {
+                const $ = id => document.getElementById(id);
+                const els = {};
+                const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+                const fmt = (v, d = 2) => {
+                    let s = Number(v || 0).toFixed(d);
+                    if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+                    return s;
+                };
+                const val = k => {
+                    const e = els[k];
+                    if (!e) return '';
+                    return e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.value;
+                };
+                const setv = (k, v) => {
+                    const e = els[k];
+                    if (!e || v == null) return;
+                    if (e.type === 'checkbox') e.checked = !!v;
+                    else e.value = v;
+                    if (e.type === 'range') {
+                        const sp = $('v_' + k);
+                        if (sp) sp.textContent = e.value + ({ rotX: '°', rotY: '°', zoom: 'x' }[k] || '');
+                    }
+                };
+                const initEls = () =>
+                    document.querySelectorAll('input,select,textarea').forEach(e => { if (e.id) els[e.id] = e; });
+                /** "960*10+1280" -> [960×10 个, 1280] */
+                const strToNums = str => {
+                    const out = [];
+                    String(str || '').replace(/[\[\]【】]/g, '').split('+').forEach(part => {
+                        if (!part) return;
+                        const q = part.split('*');
+                        const len = num(q[0]);
+                        const cnt = Math.max(1, Math.floor(num(q[1] || 1)));
+                        for (let i = 0; i < cnt; i++) out.push(len);
+                    });
+                    return out.filter(x => x > 0);
+                };
+                const accum = arr => { let s = 0; return [0].concat(arr.map(v => (s += v))); };
+                function compute() {
+                    const c = {};
+                    c.dyhd = num(val('dyhd'));
+                    c.pthd = num(val('pthd'));
+                    c.bbsb = num(val('bbsb'));
+                    c.bbxb = num(val('bbxb'));
+                    c.bbzb = num(val('bbzb'));
+                    c.bbyb = num(val('bbyb'));
+                    c.dyczPts = accum(strToNums(val('dycz')));
+                    c.dygzPts = accum(strToNums(val('dygz')));
+                    c.xscd = Math.max(0, ...c.dyczPts);
+                    c.xsgd = Math.max(0, ...c.dygzPts);
+                    c.ptcd = c.bbzb + c.xscd + c.bbyb;
+                    c.ptgd = c.bbxb + c.xsgd + c.bbsb;
+                    c.areaM2 = c.xscd * c.xsgd * 1e-6;
+                    return c;
+                }
+                return { $, els, num, fmt, val, setv, initEls, strToNums, accum, compute };
+            })();
+        </script>
+        <!-- ============ 2. 交互层 ============ -->
+        <script>
+            (function () {
+                'use strict';
+                const { $, els, num, fmt, val, setv, compute } = window.LEDPRO_CORE;
+                const T = () => window.LEDPRO_THREE;
+                let toastTimer = null, ready = false;
+                let overlayPos = 0, overlayPosY = 0;
+                function toast(msg) {
+                    const t = $('toast');
+                    if (!t) return;
+                    t.textContent = msg;
+                    t.classList.add('show');
+                    clearTimeout(toastTimer);
+                    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+                }
+                function updateCalc(c) { $('calc').innerHTML = '<b>显示</b> ' + fmt(c.xscd, 0) + '×' + fmt(c.xsgd, 0) + '　<b>外框</b> ' + fmt(c.ptcd, 0) + '×' + fmt(c.ptgd, 0) + '×' + fmt(c.pthd, 0) + '<br><b>面积</b> ' + fmt(c.areaM2, 2) + ' m²'; }
+                function refresh(rebuild = true) {
+                    const c = compute();
+                    setv('xscd', fmt(c.xscd, 2));
+                    setv('xsgd', fmt(c.xsgd, 2));
+                    updateCalc(c);
+                    $('modelStatus').textContent = '显示长度 ' + fmt(c.xscd, 0) + ' × 高度 ' + fmt(c.xsgd, 0);
+                    if (rebuild && ready && T()) {
+                        try { T().buildModel(c); }
+                        catch (e) {
+                            console.error('[lite] buildModel failed', e);
+                            $('modelStatus').textContent += '（模型重建出错：' + e.message + '）';
+                        }
+                    }
+                    return c;
+                }
+                function buildPayload() {
+                    const values = {};
+                    Object.keys(els).forEach(k => { values[k] = val(k); });
+                    return { c: compute(), values };
+                }
+                /* ---------- DXF 导出 ---------- */
+                async function exportDxf() {
+                    const btn = $('btnDxf');
+                    if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
+                    try {
+                        const res = await fetch('/ledpro/dxf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildPayload()) });
+                        if (!res.ok) throw new Error((await res.text()).slice(0, 240));
+                        const blob = await res.blob();
+                        const { c } = payload;
+                        download(blob, 'LED_' + fmt(c.xscd, 0) + 'x' + fmt(c.xsgd, 0) + '_ProLite.dxf');
+                        toast('DXF 已生成');
+                    } catch (e) {
+                        if (typeof window.__liteDxf === 'function' && window.__liteDxf()) { toast('已导出屏示意图 DXF（离线模式）'); } else { toast('DXF 生成失败：' + e.message); }
+                    } finally {
+                        if (btn) { btn.disabled = false; btn.textContent = '导出 DXF'; }
+                    }
+                }
+                function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, '_'); }
+                function download(blob, name) {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = name;
+                    document.body.appendChild(a);
+                    a.click();
+                    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1200);
+                }
+                /* ---------- 外观 / 文字 ---------- */
+                const applyAppearance = () => { if (T()) T().applyAppearance(); };
+                function resetDefaults() {
+                    const DEF = { dyhd: 26.5, pthd: 100, bbsb: 50, bbxb: 50, bbzb: 50, bbyb: 50, dycz: '320*20', dygz: '160*10', moduleColor: '#aaccff', frameColor: '#c7c7c7', bgColor: '#000000', rotX: 20, rotY: 30, zoom: 1, rotateSpeed: 2 };
+                    Object.keys(DEF).forEach(k => setv(k, DEF[k]));
+                    if ($('textureUpload')) $('textureUpload').value = '';
+                    applyTexture('');
+                    if (T()) T().setOverlay({ text: '', color: '#ffffff', font: 'Microsoft YaHei', size: 48, pos: 0, posy: 0 });
+                    if ($('overlayText')) $('overlayText').value = '';
+                    syncOverlayUI();
+                    syncSpinRow();
+                    applyAppearance();
+                    refresh();
+                    if (T()) T().fitView();
+                    toast('已恢复默认参数');
+                }
+                function resetColors() {
+                    setv('moduleColor', '#aaccff');
+                    setv('frameColor', '#c7c7c7');
+                    setv('bgColor', '#000000');
+                    applyAppearance();
+                    refresh(false);
+                    toast('已重置颜色');
+                }
+                function syncSpinRow() { const r = $('rowRotateSpeed'); if (r) r.hidden = !val('spin'); }
+                function syncOverlayUI() {
+                    const has = !!$('overlayText').value.trim();
+                    $('overlayArrows').hidden = !has;
+                    $('overlayControls').hidden = !has;
+                    if ($('clearTextBtn')) $('clearTextBtn').hidden = !has;
+                }
+                function applyTexture(dataUrl) {
+                    if (T()) T().setModuleTexture(dataUrl);
+                    if ($('clearTextureBtn')) $('clearTextureBtn').hidden = !dataUrl;
+                }
+                function syncOverlay() {
+                    if (!$('overlayText') || !T()) return;
+                    T().setOverlay({
+                        text: $('overlayText').value,
+                        color: $('overlayTextColor').value,
+                        font: $('overlayTextFont').value,
+                        ratio: Math.max(0, num($('overlayTextRatio').value) || 1),
+                        size: num($('overlayTextSize').value) || 48,
+                        pos: overlayPos,
+                        posy: overlayPosY
+                    });
+                }
+                const bindLive = (k, fn) => { if (!els[k]) return; els[k].addEventListener('change', fn); els[k].addEventListener('input', fn); };
+                /* ---------- 事件绑定 ---------- */
+                function bindEvents() {
+                    // Tab 切换
+                    $('tabs').addEventListener('click', e => {
+                        const b = e.target.closest('.tab');
+                        if (!b) return;
+                        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+                        document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+                        b.classList.add('active');
+                        $('page-' + b.dataset.page).classList.add('active');
+                        setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+                    });
+                    // 折叠
+                    $('foldBtn').addEventListener('click', () => {
+                        const w = $('panelWrap');
+                        w.classList.toggle('collapsed');
+                        $('foldBtn').textContent = w.classList.contains('collapsed') ? '▶' : '◀';
+                        setTimeout(() => window.dispatchEvent(new Event('resize')), 320);
+                    });
+                    // 参数类输入 → 重建模型
+                    const APPEARANCE_KEYS = ['rotX', 'rotY', 'zoom', 'rotateSpeed', 'moduleColor', 'frameColor', 'bgColor', 'showGrid', 'showAxes', 'showEdges', 'spin', 'ortho'];
+                    Object.keys(els).forEach(k => { if (APPEARANCE_KEYS.includes(k)) return; bindLive(k, () => refresh()); });
+                    // 仅外观变化 → 不重建
+                    ['moduleColor', 'frameColor', 'bgColor', 'showGrid', 'showAxes'].forEach(k => bindLive(k, () => { applyAppearance(); refresh(false); }));
+                    // 边线开关需要重建几何
+                    bindLive('showEdges', () => { applyAppearance(); refresh(); });
+                    if (els.spin) els.spin.addEventListener('change', () => { applyAppearance(); syncSpinRow(); });
+                    if (els.ortho) els.ortho.addEventListener('change', () => { if (T()) T().makeCamera(); });
+                    ['rotX', 'rotY', 'zoom', 'rotateSpeed'].forEach(k => {
+                        if (!els[k]) return;
+                        els[k].addEventListener('input', () => {
+                            if (!T()) return;
+                            if (k === 'rotateSpeed') { T().setSpinSpeed(val('rotateSpeed')); return; }
+                            T().setCameraAngles(val('rotY'), val('rotX'), val('zoom'));
+                        });
+                    });
+                    // 贴图
+                    if ($('textureUpload')) {
+                        $('textureUpload').addEventListener('change', e => {
+                            const file = e.target.files && e.target.files[0];
+                            if (!file) return;
+                            const fr = new FileReader();
+                            fr.onload = () => { applyTexture(String(fr.result)); toast('贴图已应用'); };
+                            fr.readAsDataURL(file);
+                        });
+                    }
+                    if ($('clearTextureBtn')) {
+                        $('clearTextureBtn').addEventListener('click', () => { $('textureUpload').value = ''; applyTexture(''); toast('贴图已清除'); });
+                    }
+                    // 文字
+                    ['overlayText', 'overlayTextColor', 'overlayTextFont', 'overlayTextSize', 'overlayTextRatio'].forEach(id => {
+                        const el = $(id);
+                        if (!el) return;
+                        ['input', 'change'].forEach(t => el.addEventListener(t, () => { syncOverlayUI(); syncOverlay(); }));
+                    });
+                    if ($('clearTextBtn')) {
+                        $('clearTextBtn').addEventListener('click', () => {
+                            $('overlayText').value = '';
+                            syncOverlayUI();
+                            syncOverlay();
+                        });
+                    }
+                    document.querySelectorAll('.arrow-pad button').forEach(b =>
+                        b.addEventListener('click', () => {
+                            const d = b.dataset.dir;
+                            if (d === 'left') overlayPos = -1;
+                            else if (d === 'right') overlayPos = 1;
+                            else if (d === 'up') overlayPosY = 1;
+                            else if (d === 'down') overlayPosY = -1;
+                            else { overlayPos = 0; overlayPosY = 0; }
+                            if (T()) T().setOverlay({ pos: overlayPos, posy: overlayPosY });
+                        })
+                    );
+                    // 工具按钮
+                    if ($('btnResetColor')) $('btnResetColor').addEventListener('click', resetColors);
+                    $('btnDxf').addEventListener('click', exportDxf);
+                    $('btnReset').addEventListener('click', resetDefaults);
+                    $('btnFit').addEventListener('click', () => { if (T()) T().fitView(); });
+                    $('btnGrid').addEventListener('click', () => { setv('showGrid', val('showGrid') ? 0 : 1); applyAppearance(); refresh(false); });
+                    $('btnEdges').addEventListener('click', () => { setv('showEdges', val('showEdges') ? 0 : 1); applyAppearance(); refresh(); });
+                    $('btnShot').addEventListener('click', () => { if (T()) T().shot(); });
+                    document.querySelectorAll('.tools button[data-view]').forEach(b => b.addEventListener('click', () => { if (T()) T().setView(b.dataset.view); }));
+                    $('legend').innerHTML = '<i style="background:#aaccff"></i>屏体　<i style="background:#c7c7c7"></i>包边<br>' + '鼠标拖动旋转 · 滚轮缩放 · 修改参数实时更新三维';
+                    syncSpinRow();
+                    syncOverlayUI();
+                }
+                /* ---------- 启动 ---------- */
+                function start() { if (ready || !T()) return; ready = true; T().init(); applyAppearance(); T().setCameraAngles(val('rotY'), val('rotX'), val('zoom')); refresh(); T().fitView(); }
+                function whenThree() {
+                    if (window.LEDPRO_THREE) { start(); return; }
+                    let n = 0;
+                    const t = setInterval(() => {
+                        if (window.LEDPRO_THREE) { clearInterval(t); start(); }
+                        else if (++n > 200) { clearInterval(t); $('modelStatus').textContent = 'Three.js 加载失败：请检查网络或 CDN 地址'; }
+                    }, 100);
+                }
+                window.__ledProPayload = buildPayload;
+                try {
+                    window.LEDPRO_CORE.initEls();
+                    syncOverlayUI();
+                    syncSpinRow();
+                    bindEvents();
+                    refresh();
+                    window.LEDPRO_APP_READY = true;
+                    window.LEDPRO_START = start;
+                    whenThree();
+                } catch (e) {
+                    const st = $('modelStatus');
+                    if (st) st.textContent = '初始化失败：' + (e && e.message ? e.message : e);
+                    console.error('[lite] init failed', e);
+                }
+            })();
+        </script>
+        <!-- ============ 3. 离线 DXF（屏示意图 R12） ============ -->
+        <script>
+            window.__liteDxf = function () {
+                try {
+                    const core = window.LEDPRO_CORE;
+                    if (!core) return false;
+                    const c = core.compute();
+                    const val = core.val;
+                    const f = n => (Number(n) || 0).toFixed(3);
+                    const entities = [];
+                    const line = (ax, ay, bx, by, layer) => entities.push('0\nLINE\n8\n' + layer + '\n10\n' + f(ax) + '\n20\n' + f(ay) + '\n30\n0.0' + '\n11\n' + f(bx) + '\n21\n' + f(by) + '\n31\n0.0');
+                    // 屏体分格
+                    const segs = [];
+                    let x = Number(c.bbzb) || 0;
+                    core.strToNums(val('dycz')).forEach(len => { segs.push([x, x + len]); x += len; });
+                    if (!segs.length) segs.push([c.bbzb, c.bbzb + c.xscd]);
+                    const x0 = segs[0][0];
+                    const x1 = segs[segs.length - 1][1];
+                    const y0 = c.bbxb;
+                    const y1 = y0 + c.xsgd;
+                    // 外框
+                    const W = c.ptcd, H = c.ptgd;
+                    line(0, 0, W, 0, 'FRAME');
+                    line(W, 0, W, H, 'FRAME');
+                    line(W, H, 0, H, 'FRAME');
+                    line(0, H, 0, 0, 'FRAME');
+                    // 显示区
+                    line(x0, y0, x1, y0, 'ZGS09');
+                    line(x1, y0, x1, y1, 'ZGS09');
+                    line(x1, y1, x0, y1, 'ZGS09');
+                    line(x0, y1, x0, y0, 'ZGS09');
+                    // 竖向分格
+                    segs.forEach(s => line(s[1], y0, s[1], y1, 'ZGS09'));
+                    // 横向分格
+                    let yy = y0;
+                    core.strToNums(val('dygz')).forEach(h => { yy += h; if (yy < y1 - 0.01) line(x0, yy, x1, yy, 'ZGS09'); });
+                    const dxf = ['0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC', '0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n2', '0\nLAYER\n2\nZGS09\n70\n0\n62\n5\n6\nCONTINUOUS', '0\nLAYER\n2\nFRAME\n70\n0\n62\n8\n6\nCONTINUOUS', '0\nENDTAB\n0\nENDSEC', '0\nSECTION\n2\nENTITIES', entities.join('\n'), '0\nENDSEC', '0\nEOF'].join('\n');
+                    const name = core.fmt(c.xscd, 0) + 'x' + core.fmt(c.xsgd, 0);
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
+                    a.download = 'LED_' + name + '_ProLite.dxf';
+                    document.body.appendChild(a);
+                    a.click();
+                    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1200);
+                    return true;
+                } catch (e) { console.error('[lite] dxf fallback failed', e); return false; }
+            };
+        </script>
+        <!-- ============ 4. Three.js 三维模块（CDN） ============ -->
+        <script type="module">
+            import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+            (function () {
+                'use strict';
+                const T = {};
+                const V3 = THREE.Vector3;
+                let renderer, scene, camera, root, container;
+                let moduleMat, frameMat, edgeMat;
+                let gridHelper, axesHelper;
+                let textMesh = null;
+                let camState = { ry: 30, rx: 20, zoom: 1 };
+                let baseDist = 3000;
+                let spinSpeed = 2;
+                let isSpin = false;
+                let orthoMode = true;
+                let moduleTexture = null;
+                let lastTime = performance.now();
+                // 显示区在局部坐标中的位置（用于文字定位）
+                let disp = { cx: 0, cy: 0, w: 1, h: 1 };
+                const textState = { text: '', color: '#ffffff', font: 'Microsoft YaHei', size: 48, ratio: 1, pos: 0, posy: 0 };
+                /* ================= 相机 ================= */
+                function updateCamera() {
+                    if (!camera || !container) return;
+                    const w = container.clientWidth || 1;
+                    const h = container.clientHeight || 1;
+                    const aspect = w / h;
+                    const ry = camState.ry * Math.PI / 180;
+                    const rx = camState.rx * Math.PI / 180;
+                    const cosRx = Math.cos(rx);
+                    const sinRx = Math.sin(rx);
+                    const dist = camera.isOrthographicCamera ? baseDist * 4 : baseDist / Math.max(0.05, camState.zoom);
+                    camera.position.set(dist * cosRx * Math.sin(ry), dist * sinRx, dist * cosRx * Math.cos(ry));
+                    if (Math.abs(camState.rx) > 89) { camera.up.set(0, 0, camState.rx > 0 ? 1 : -1); } else { camera.up.set(0, 1, 0); }
+                    camera.lookAt(0, 0, 0);
+                    if (camera.isPerspectiveCamera) { camera.aspect = aspect; }
+                    else {
+                        const vh = (baseDist / Math.max(0.05, camState.zoom)) * 0.6;
+                        const vw = vh * aspect;
+                        camera.left = -vw / 2;
+                        camera.right = vw / 2;
+                        camera.top = vh / 2;
+                        camera.bottom = -vh / 2;
+                    }
+                    camera.updateProjectionMatrix();
+                }
+                T.makeCamera = function () {
+                    if (!container) return;
+                    const el = document.getElementById('ortho');
+                    orthoMode = el ? el.checked : true;
+                    const aspect = (container.clientWidth || 1) / (container.clientHeight || 1);
+                    const far = baseDist * 100;
+                    camera = orthoMode
+                        ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, far)
+                        : new THREE.PerspectiveCamera(35, aspect, 0.1, far);
+                    updateCamera();
+                };
+                T.setCameraAngles = function (ry, rx, zoom) {
+                    camState.ry = Math.max(-180, Math.min(180, Number(ry) || 0));
+                    camState.rx = Math.max(-89.9, Math.min(89.9, Number(rx) || 0));
+                    camState.zoom = Math.max(0.05, Number(zoom) || 1);
+                    updateCamera();
+                    syncSliders();
+                };
+                T.setView = function (name) {
+                    const M = { axo: { ry: 35, rx: 25 }, front: { ry: 0, rx: 0 }, side: { ry: 90, rx: 0 }, top: { ry: 0, rx: 89 } }[name];
+                    if (!M) return;
+                    camState.ry = M.ry;
+                    camState.rx = M.rx;
+                    updateCamera();
+                    syncSliders();
+                };
+                T.setSpinSpeed = v => { spinSpeed = Number(v) || 2; };
+                T.fitView = function () {
+                    if (!root || !camera) return;
+                    root.updateMatrixWorld(true);
+                    const box = new THREE.Box3().setFromObject(root);
+                    if (box.isEmpty()) return;
+                    const sphere = box.getBoundingSphere(new THREE.Sphere());
+                    const radius = Math.max(1, sphere.radius);
+                    if (camera.isPerspectiveCamera) { const fov = camera.fov * Math.PI / 180; baseDist = radius / Math.sin(fov / 2) * 1.1; } else { baseDist = radius * 2.4; }
+                    camState.zoom = 1;
+                    updateCamera();
+                    syncSliders();
+                };
+                /* ================= 覆盖文字 ================= */
+                T.setOverlay = function (state) { if (state) Object.assign(textState, state); rebuildOverlay(); };
+                function rebuildOverlay() {
+                    if (!root) return;
+                    if (textMesh) {
+                        root.remove(textMesh);
+                        textMesh.geometry.dispose();
+                        if (textMesh.material) { if (textMesh.material.map) textMesh.material.map.dispose(); textMesh.material.dispose(); }
+                        textMesh = null;
+                    }
+                    const txt = (textState.text || '').trim();
+                    if (!txt) return;
+                    const size = Math.max(8, Math.min(400, Number(textState.size) || 48));
+                    const fontFamily = `"${textState.font || 'sans-serif'}", sans-serif`;
+                    const pad = Math.max(10, size * 0.25);
+                    const cvs = document.createElement('canvas');
+                    const ctx = cvs.getContext('2d');
+                    ctx.font = `${size}px ${fontFamily}`;
+                    const tw = Math.ceil(ctx.measureText(txt).width);
+                    const th = Math.ceil(size * 1.3);
+                    cvs.width = Math.max(2, tw + pad * 2);
+                    cvs.height = Math.max(2, th + pad * 2);
+                    const g = cvs.getContext('2d');
+                    g.font = `${size}px ${fontFamily}`;
+                    g.textAlign = 'center';
+                    g.textBaseline = 'middle';
+                    g.fillStyle = textState.color || '#ffffff';
+                    g.fillText(txt, cvs.width / 2, cvs.height / 2);
+                    const tex = new THREE.CanvasTexture(cvs);
+                    tex.colorSpace = THREE.SRGBColorSpace;
+                    tex.anisotropy = 4;
+                    let worldH = size * 20;
+                    let worldW = worldH * (cvs.width / cvs.height);
+                    const maxW = Math.max(1, disp.w) * 0.95;
+                    if (worldW > maxW) { const k = maxW / worldW; worldW *= k; worldH *= k; }
+                    const geo = new THREE.PlaneGeometry(worldW, worldH);
+                    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+                    textMesh = new THREE.Mesh(geo, mat);
+                    textMesh.renderOrder = 999;
+                    textMesh.position.set(disp.cx + (Number(textState.pos) || 0) * disp.w * 0.25, disp.cy + (Number(textState.posy) || 0) * disp.h * 0.25, 2);
+                    root.add(textMesh);
+                }
+                /* ================= 外观 ================= */
+                const readVal = k => {
+                    const e = document.getElementById(k);
+                    if (!e) return null;
+                    return e.type === 'checkbox' ? e.checked : e.value;
+                };
+                T.applyAppearance = function () {
+                    if (moduleMat) moduleMat.color.set(readVal('moduleColor') || '#aaccff');
+                    if (frameMat) frameMat.color.set(readVal('frameColor') || '#c7c7c7');
+                    if (renderer) renderer.setClearColor(readVal('bgColor') || '#000000', 1);
+                    if (gridHelper) gridHelper.visible = !!readVal('showGrid');
+                    if (axesHelper) axesHelper.visible = !!readVal('showAxes');
+                    isSpin = !!readVal('spin');
+                    if (moduleMat) { moduleMat.map = moduleTexture; moduleMat.needsUpdate = true; }
+                };
+                T.setModuleTexture = function (dataUrl) {
+                    if (moduleTexture) { moduleTexture.dispose(); moduleTexture = null; }
+                    if (dataUrl) {
+                        moduleTexture = new THREE.TextureLoader().load(dataUrl, () => { if (moduleMat) { moduleMat.map = moduleTexture; moduleMat.needsUpdate = true; } });
+                        moduleTexture.colorSpace = THREE.SRGBColorSpace;
+                        moduleTexture.wrapS = moduleTexture.wrapT = THREE.RepeatWrapping;
+                        moduleTexture.repeat.set(1, 1);
+                    } else if (moduleMat) {
+                        moduleMat.map = null;
+                        moduleMat.needsUpdate = true;
+                    }
+                };
+                /* ================= 建模 ================= */
+                function clearRoot() {
+                    // 文字平面单独释放（含材质贴图）
+                    if (textMesh) {
+                        root.remove(textMesh);
+                        textMesh.geometry.dispose();
+                        if (textMesh.material) { if (textMesh.material.map) textMesh.material.map.dispose(); textMesh.material.dispose(); }
+                        textMesh = null;
+                    }
+                    root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+                    while (root.children.length) root.remove(root.children[0]);
+                }
+                T.buildModel = function (c) {
+                    if (!root || !scene) return;
+                    clearRoot();
+                    const W = c.ptcd, H = c.ptgd, D = Math.max(1, c.pthd);
+                    const sw = Math.max(0, c.xscd), sh = Math.max(0, c.xsgd), sd = Math.max(1, c.dyhd);
+                    const bz = c.bbzb, by = c.bbyb, bs = c.bbsb, bx = c.bbxb;
+                    const hW = W / 2, hH = H / 2;
+                    // 显示区（内腔）在局部坐标中的范围
+                    const dx0 = -hW + bz;
+                    const dx1 = dx0 + sw;
+                    const dy0 = -hH + bx;
+                    const dy1 = dy0 + sh;
+                    disp = { cx: (dx0 + dx1) / 2, cy: (dy0 + dy1) / 2, w: sw || 1, h: sh || 1 };
+                    /* --- 屏体（显示面板） --- */
+                    if (sw > 0.01 && sh > 0.01) {
+                        const panel = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), moduleMat);
+                        panel.position.set(disp.cx, disp.cy, -sd / 2);   // 前表面 z = 0
+                        root.add(panel);
+                    }
+                    /* --- 包边：一体式框体（上下左右 + 顶/底/侧连续成型） ---
+                       用带内腔洞的外轮廓沿 Z 轴挤出，形成一个完整的"口"字形壳体，
+                       避免四块独立 Box 在四角留下接缝。 */
+                    const hasFrame = (bz + by + bs + bx) > 0.01;
+                    const hasHole = sw > 0.01 && sh > 0.01;
+                    if (hasFrame) {
+                        // 外轮廓（逆时针，XY 平面）
+                        const shape = new THREE.Shape();
+                        shape.moveTo(-hW, -hH);
+                        shape.lineTo(hW, -hH);
+                        shape.lineTo(hW, hH);
+                        shape.lineTo(-hW, hH);
+                        shape.closePath();
+                        // 内腔洞（顺时针，尺寸与显示区一致）
+                        if (hasHole) { const hole = new THREE.Path(); hole.moveTo(dx0, dy0); hole.lineTo(dx0, dy1); hole.lineTo(dx1, dy1); hole.lineTo(dx1, dy0); hole.closePath(); shape.holes.push(hole); }
+                        const fgeo = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: false, curveSegments: 1, steps: 1 });
+                        const frameMesh = new THREE.Mesh(fgeo, frameMat);
+                        frameMesh.position.z = -D;   // 挤出方向为 +z，平移后占 [-D, 0]
+                        root.add(frameMesh);
+                    }
+                    /* --- 边线 --- */
+                    if (readVal('showEdges')) {
+                        const meshes = [];
+                        root.traverse(o => { if (o.isMesh) meshes.push(o); });
+                        meshes.forEach(m => { const eg = new THREE.EdgesGeometry(m.geometry, 30); m.add(new THREE.LineSegments(eg, edgeMat)); });
+                        // 模组接缝线
+                        const verts = [];
+                        c.dyczPts.forEach(p => { if (p > 0 && p < sw) verts.push(dx0 + p, dy0, 1, dx0 + p, dy1, 1); });
+                        c.dygzPts.forEach(p => { if (p > 0 && p < sh) verts.push(dx0, dy0 + p, 1, dx1, dy0 + p, 1); });
+                        if (verts.length) {
+                            const lg = new THREE.BufferGeometry();
+                            lg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+                            root.add(new THREE.LineSegments(lg, edgeMat));
+                        }
+                    }
+                    /* --- 让模型包围盒中心对齐原点 --- */
+                    root.position.set(0, 0, 0);
+                    root.updateMatrixWorld(true);
+                    const box = new THREE.Box3().setFromObject(root);
+                    const ctr = box.getCenter(new V3());
+                    root.position.set(-ctr.x, -ctr.y, -ctr.z);
+                    /* --- 重建文字 --- */
+                    rebuildOverlay();
+                };
+                /* ================= 截图 ================= */
+                T.shot = function () {
+                    if (!renderer) return;
+                    renderer.render(scene, camera);
+                    const a = document.createElement('a');
+                    a.href = renderer.domElement.toDataURL('image/png');
+                    a.download = 'led-pro-lite.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                };
+                /* ================= 滑块同步 ================= */
+                let sl = null;
+                function syncSliders() {
+                    if (!sl) sl = {
+                        rotX: document.getElementById('rotX'),
+                        rotY: document.getElementById('rotY'),
+                        zoom: document.getElementById('zoom'),
+                        rota: document.getElementById('rotateSpeed'),
+                        vX: document.getElementById('v_rotX'),
+                        vY: document.getElementById('v_rotY'),
+                        vZ: document.getElementById('v_zoom'),
+                        vR: document.getElementById('v_rotateSpeed')
+                    };
+                    if (sl.rotX) { sl.rotX.value = camState.rx.toFixed(1); }
+                    if (sl.rotY) { sl.rotY.value = camState.ry.toFixed(1); }
+                    if (sl.zoom) { sl.zoom.value = camState.zoom.toFixed(1); }
+                    if (sl.vX) sl.vX.textContent = camState.rx.toFixed(0) + '°';
+                    if (sl.vY) sl.vY.textContent = camState.ry.toFixed(0) + '°';
+                    if (sl.vZ) sl.vZ.textContent = camState.zoom.toFixed(1) + 'x';
+                }
+                /* ================= 交互：拖动 / 滚轮 ================= */
+                function bindPointer() {
+                    const el = renderer.domElement;
+                    let down = false, px = 0, py = 0;
+                    el.addEventListener('pointerdown', e => {
+                        if (e.button !== 0) return;
+                        down = true;
+                        px = e.clientX;
+                        py = e.clientY;
+                        try { el.setPointerCapture(e.pointerId); } catch (_) { }
+                    });
+                    el.addEventListener('pointermove', e => {
+                        if (!down) return;
+                        const dx = e.clientX - px;
+                        const dy = e.clientY - py;
+                        px = e.clientX;
+                        py = e.clientY;
+                        camState.ry = ((camState.ry + dx * 0.4 + 180) % 360 + 360) % 360 - 180;
+                        camState.rx = Math.max(-89.9, Math.min(89.9, camState.rx + dy * 0.4));
+                        updateCamera();
+                        syncSliders();
+                    });
+                    const up = e => { down = false; try { el.releasePointerCapture(e.pointerId); } catch (_) { } };
+                    el.addEventListener('pointerup', up);
+                    el.addEventListener('pointercancel', up);
+                    el.addEventListener('wheel', e => {
+                        e.preventDefault();
+                        camState.zoom = Math.max(0.1, Math.min(8, camState.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+                        updateCamera();
+                        syncSliders();
+                    }, { passive: false });
+                }
+                /* ================= 生命周期 ================= */
+                function onResize() {
+                    if (!renderer || !container) return;
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    if (!w || !h) return;
+                    renderer.setSize(w, h);
+                    updateCamera();
+                }
+                function loop(t) {
+                    const dt = Math.min(0.1, (t - lastTime) / 1000);
+                    lastTime = t;
+                    if (isSpin) { camState.ry = ((camState.ry + spinSpeed * dt * 20 + 180) % 360 + 360) % 360 - 180; updateCamera(); syncSliders(); }
+                    renderer.render(scene, camera);
+                }
+                T.init = function () {
+                    container = document.getElementById('three');
+                    if (!container) return;
+                    /* 渲染器 */
+                    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+                    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                    renderer.setSize(container.clientWidth, container.clientHeight);
+                    renderer.setClearColor(0x000000, 1);
+                    container.appendChild(renderer.domElement);
+                    /* 场景 */
+                    scene = new THREE.Scene();
+                    root = new THREE.Group();
+                    scene.add(root);
+                    /* 灯光 */
+                    scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 2.0));
+                    const d1 = new THREE.DirectionalLight(0xffffff, 1.6);
+                    d1.position.set(1, 2, 3);
+                    scene.add(d1);
+                    const d2 = new THREE.DirectionalLight(0xffffff, 0.7);
+                    d2.position.set(-2, -1, -2);
+                    scene.add(d2);
+                    /* 材质 */
+                    moduleMat = new THREE.MeshStandardMaterial({ color: 0xaaccff, roughness: 0.6, metalness: 0.1 });
+                    frameMat = new THREE.MeshStandardMaterial({ color: 0xc7c7c7, roughness: 0.5, metalness: 0.4 });
+                    edgeMat = new THREE.LineBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.55 });
+                    /* 网格 / 坐标 */
+                    gridHelper = new THREE.GridHelper(20000, 40, 0x225577, 0x1a3344);
+                    gridHelper.visible = false;
+                    scene.add(gridHelper);
+                    axesHelper = new THREE.AxesHelper(2000);
+                    axesHelper.visible = false;
+                    scene.add(axesHelper);
+                    /* 相机 & 循环 */
+                    T.makeCamera();
+                    bindPointer();
+                    renderer.setAnimationLoop(loop);
+                    window.addEventListener('resize', onResize);
+                };
+                window.LEDPRO_THREE = T;
+            })();
+        </script>
+    </body>
+</html>
