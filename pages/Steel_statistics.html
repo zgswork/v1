@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>钢结构材料重量与长度统计 V0.0.1</title>
+<style>
+  /* 【V0.2.4 主题统一】主题色由浅色改为与 welcome.html 一致的深海军蓝 + 青蓝渐变
+     （背景渐变 #0c1220→#1a2332、强调 #38bdf8/#0ea5e9→#06b6d4、卡片 rgba(15,23,42,.7)、
+       边框 rgba(94,234,212,.2)、正文 #e2e8f0 / 次要 #94a3b8），仅改颜色值，计算与交互逻辑零改动 */
+  :root{
+    --bg:#0c1220;
+    --card:rgba(15,23,42,.7);
+    --border:rgba(94,234,212,.2);
+    --border-strong:rgba(94,234,212,.38);
+    --text:#e2e8f0;
+    --muted:#94a3b8;
+    --primary:#38bdf8;
+    --primary-dark:#0ea5e9;
+    --danger:#ff6b5e;
+    --head:#f1f5f9;
+    --zebra:#fafbfc;
+    --ok:#4ec97f;
+    --lock-bg:#1b2740;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:20px 16px 60px;
+    background:#0c1220 linear-gradient(135deg,#0c1220,#1a2332) fixed; color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    font-size:14px; line-height:1.5;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.5px;}
+  .ver{font-size:12px;color:var(--muted);border:1px solid var(--border);background:#fff;border-radius:20px;padding:2px 10px;}
+  .sub{font-size:12px;color:var(--muted);}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:16px;}
+  .card h2{font-size:15px;margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px;}
+  .card h2 .tag{font-size:11px;font-weight:400;color:var(--muted);}
+
+  /* 【V0.2.6】表格：文字全部黑色、单元格边框全部黑色（含外框）、不可编辑单元格背景与其他单元格一致（白底） */
+  .table-scroll{overflow-x:auto;border:1px solid #000;border-radius:8px;}
+  table{border-collapse:collapse;width:100%;min-width:900px;background:#fff;}
+  th,td{border:1px solid #000;padding:0;}
+  thead th{
+    background:var(--head);font-weight:700;font-size:13px;color:#000;
+    padding:8px 6px;text-align:center;white-space:nowrap;position:sticky;top:0;
+  }
+  thead th small{display:block;font-weight:400;font-size:11px;color:#000;}
+  td{background:#fff;}
+  tbody tr:nth-child(even) td{background:var(--zebra);}
+  .idx{width:38px;text-align:center;color:#000;font-size:12px;background:var(--head) !important;}
+  td input, td select{
+    width:100%;border:1px solid transparent;background:transparent;
+    padding:7px 8px;font-size:13px;color:#000;font-family:inherit;
+    outline:none;text-align:center;
+  }
+  td input:focus, td select:focus{border-color:#000;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.15);}
+  td input[readonly]{color:#000;background:#fff;cursor:default;}
+  td input:disabled{background:#fff;color:#000;cursor:not-allowed;}
+  td input.spec{text-align:left;font-weight:600;}
+  td select.f-spec{text-align:left;font-weight:600;cursor:pointer;}
+  .spec-wrap{display:flex;align-items:center;}
+  .spec-wrap .f-spec{flex:1 1 auto;min-width:0;}
+  .mini-btn{
+    flex:0 0 auto;height:22px;padding:0 5px;margin-right:4px;
+    border:1px solid var(--border-strong);background:#eef2f7;color:#000;
+    border-radius:4px;font-size:12px;line-height:1;
+  }
+  .mini-btn:hover{background:#dbeafe;border-color:var(--primary);color:#000;}
+  td input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+  td input[type=number]::-webkit-outer-spin-button,
+  td input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  td input.tlen{font-weight:600;}
+  td input.tw{font-weight:700;color:#000;}
+  td select{text-align:left;cursor:pointer;}
+  .mw-cell{position:relative;}
+  .mw-cell .u{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:10px;color:#000;pointer-events:none;}
+  .mw-cell input{padding-right:42px;}
+  .f-mw.mw-lock{background:#fff;color:#000;cursor:not-allowed;font-style:normal;}
+
+  .btnbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  button{
+    font-family:inherit;font-size:13px;padding:8px 16px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--border-strong);background:#fff;color:var(--text);transition:.15s;
+  }
+  button:hover{background:#f1f5f9;border-color:var(--primary);color:var(--primary-dark);}
+  button.primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+  button.primary:hover{background:var(--primary-dark);color:#fff;}
+  button.danger{color:var(--danger);border-color:#fecaca;}
+  button.danger:hover{background:#fef2f2;border-color:var(--danger);color:var(--danger);}
+  button.export{background:#0f766e;border-color:#0f766e;color:#fff;}
+  button.export:hover{background:#115e59;color:#fff;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+
+  .empty{color:var(--muted);font-size:13px;padding:18px;text-align:center;}
+  table.stat{min-width:640px;}
+  table.stat td{text-align:center;padding:7px 6px;font-size:13px;color:#000;}
+  table.stat td.l{text-align:left;padding-left:10px;}
+  table.stat tfoot td{background:#eff6ff;font-weight:700;color:#000;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .chip{border:1px solid var(--border);background:#16213a;border-radius:20px;padding:4px 12px;font-size:12px;color:#cbd5e1;}
+  .chip b{color:var(--primary-dark);}
+  .total-box{margin-top:14px;background:linear-gradient(90deg,#eff6ff,#f8fafc);border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:24px;}
+  .total-box .item{font-size:13px;color:#334155;}
+  .total-box .item b{display:block;font-size:20px;color:var(--primary-dark);font-weight:700;line-height:1.3;}
+  .total-box .item span{font-size:11px;color:var(--muted);}
+
+  .export-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  .export-bar .hint{font-size:12px;color:var(--muted);}
+
+  /* 【V0.2.7】计算规则说明与 welcome.html 卡片风格一致：深色半透明卡 + 青蓝描边 + 强调色标题 */
+  details.rules{background:rgba(15,23,42,.7);border:1px solid rgba(94,234,212,.2);border-radius:var(--radius);padding:10px 14px;font-size:12.5px;color:#94a3b8;}
+  details.rules summary{cursor:pointer;font-weight:700;color:#38bdf8;outline:none;}
+  details.rules summary:hover{color:#7dd3fc;}
+  details.rules ul{margin:8px 0 0;padding-left:20px;}
+  details.rules li{margin:3px 0;}
+  details.rules code{background:#1e293b;color:#e2e8f0;border-radius:4px;padding:1px 5px;font-size:12px;}
+  .toast{
+    position:fixed;left:50%;bottom:32px;transform:translate(-50%,20px);
+    background:#020617;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:99;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  @media (max-width:640px){
+    body{padding:12px 8px 40px;}
+    header h1{font-size:17px;}
+    .total-box{gap:14px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>钢结构材料重量与长度统计</h1>
+    <span class="ver">V0.1.3</span>
+    <span class="sub">单文件 · 零依赖 · 离线可用</span>
+  </header>
+
+  <section class="card">
+    <h2>材料明细表 <span class="tag">延米重 / 总长 / 总重 自动计算，延米重可手工修正</span></h2>
+    <div class="table-scroll">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th style="width:38px">#</th>
+            <th style="width:110px">类型</th>
+            <th style="width:210px">规格尺寸<small>槽钢/H钢/工字钢为型号下拉</small></th>
+            <th style="width:130px">延米重<small>kg/m 或 kg/个</small></th>
+            <th style="width:110px">单长<small>mm</small></th>
+            <th style="width:100px">数量<small id="qtyUnitLabel">件 / 个</small></th>
+            <th style="width:120px">总长<small>mm / 个</small></th>
+            <th style="width:120px">总重<small>kg</small></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="btnbar">
+      <button id="btnAdd" class="primary">＋ 增加一行</button>
+      <button id="btnDel" class="danger">－ 减少一行</button>
+      <button id="btnCalc" class="primary">∑ 统计计算</button>
+    </div>
+  </section>
+
+  <!-- 【V0.2.8】统计结果栏：初始隐藏，点击「统计计算」且有统计表格后才显示 -->
+  <section class="card" id="statCard" hidden>
+    <h2>统计结果 <span class="tag">按「类型 + 规格尺寸」汇总</span></h2>
+    <div id="statBody"><div class="empty">填写上方明细后，点击「统计计算」生成汇总结果。</div></div>
+  </section>
+
+  <!-- 【V0.2.8】导出栏：与统计结果栏同规则，初始隐藏，有统计表格后才显示 -->
+  <section class="card" id="exportCard" hidden>
+    <h2>导出 <span class="tag">原明细表 + 统计结果</span></h2>
+    <div class="export-bar">
+      <button id="btnImg" class="export">🖼 输出图片 (PNG)</button>
+      <button id="btnXlsx" class="export">📊 输出表格 (Excel)</button>
+      <span class="hint">图片为高清 PNG；表格为原生 .xlsx，可直接用 Excel / WPS 打开编辑。</span>
+    </div>
+  </section>
+
+  <details class="rules">
+    <summary>计算规则说明（点击展开）</summary>
+    <ul>
+      <li><b>钢材密度</b>：7850 kg/m³；截面面积（mm²）× 0.00785 = 延米重（kg/m）。</li>
+      <li><b>方管</b>：<code>宽*高*壁厚</code>（如 40*20*2）→ 截面积 = a·b − (a−2t)(b−2t)；只给两个数 <code>a*t</code> 时按方管（a×a）计算。</li>
+      <li><b>圆管</b>：<code>外径*壁厚</code>（如 60*3）→ 截面积 = π/4·[D² − (D−2t)²]；只给一个数按实心圆钢计算。</li>
+      <li><b>角钢</b>：<code>a*b*t</code> → 截面积 = t·(a+b−t)；等边只给 <code>a*t</code> → t·(2a−t)。（未计圆角，略偏小，偏保守）</li>
+      <li><b>槽钢 / H钢 / 工字钢</b>：规格尺寸为 <b>型号下拉框</b>，直接选取市场现有型号，延米重取国标理论重量
+        （槽钢、工字钢按 GB/T 706；H 型钢按 GB/T 11263，下拉内按 HW / HM / HN 分组）。
+        <ul>
+          <li>下拉最后一项「自定义输入…」可手工填写型号；手输时按「数字序列」自动匹配型号库，
+              例如输入 <code>200*200*8*12</code> 会匹配到 <code>HW200×200×8×12</code>；点「▾」可返回型号列表。</li>
+          <li>库外型号：槽钢取第一组数字估算；H钢 / 工字钢给足 4 个数时按截面积 = tw·(H−2tf) + 2·B·tf 计算。</li>
+        </ul>
+      </li>
+      <li><b>理论重量为国标参考值</b>，实际以厂家材质书 / 材料表为准；延米重允许手工修正。</li>
+      <li><b>钢板</b>：
+        <ul>
+          <li>3 个数 <code>长*宽*厚</code>（如 500*300*10）→ 按 <b>件</b> 计：单件重 = 长×宽×厚×密度，单位 kg/个；此时「单长」自动置灰，「总长」= 数量（个），「总重」= 单件重 × 个数。</li>
+          <li>2 个数 <code>宽*厚</code>（如 500*10）→ 按 <b>延米</b> 计：延米重 = 宽×厚×密度，单位 kg/m；此时可正常填写单长，「总重」= 延米重 × 总长 / 1000。</li>
+          <li>厚度取规格中<b>数值最小</b>的一项。</li>
+        </ul>
+      </li>
+      <li><b>总长</b> = 单长(mm) × 数量；<b>总重</b> = 延米重 × 总长 / 1000（kg）。</li>
+      <li>延米重被<b>手工修改后即锁定</b>，不再被自动覆盖；改动「类型」或「规格尺寸」会恢复自动计算。</li>
+    </ul>
+  </details>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===========================================================
+   钢结构材料重量与长度统计  V0.0.1
+   零依赖单文件：计算 / 统计 / 导出 PNG / 导出 XLSX 全部原生实现
+   =========================================================== */
+(function(){
+  'use strict';
+
+  /* ---------- 常量 ---------- */
+  var TYPES   = ['方管','圆管','角钢','槽钢','H钢','工字钢','钢板'];
+  var DENSITY = 7850;        // kg/m3
+  var K       = 0.00785;     // 截面积(mm2) -> 延米重(kg/m)
+  var VERSION = 'V0.1.3';
+
+  /* ---------- 型材型号库：理论重量 kg/m（GB/T 706 热轧型钢、GB/T 11263 热轧 H 型钢） ----------
+     数据为国标理论重量参考值，实际供货以厂家材质书 / 材料表为准；
+     下拉中可选「自定义…」手工输入，延米重也允许手工修正。
+     格式：[分组(可为null), 型号, 理论重量]                                            */
+  var LIB_RAW = {
+    '槽钢': [
+      [null,'5#',5.438],[null,'6.3#',6.634],[null,'6.5#',6.709],[null,'8#',8.045],
+      [null,'10#',10.007],[null,'12#',12.059],[null,'12.6#',12.318],
+      [null,'14#a',14.535],[null,'14#b',16.733],
+      [null,'16#a',17.240],[null,'16#b',19.752],
+      [null,'18#a',20.174],[null,'18#b',23.000],
+      [null,'20#a',22.637],[null,'20#b',25.777],
+      [null,'22#a',24.999],[null,'22#b',28.453],
+      [null,'25#a',27.410],[null,'25#b',31.335],[null,'25#c',35.260],
+      [null,'28#a',31.427],[null,'28#b',35.823],[null,'28#c',40.219],
+      [null,'30#a',34.463],[null,'30#b',39.173],[null,'30#c',43.883],
+      [null,'32#a',38.083],[null,'32#b',43.107],[null,'32#c',48.131],
+      [null,'36#a',47.814],[null,'36#b',53.466],[null,'36#c',59.118],
+      [null,'40#a',58.928],[null,'40#b',65.208],[null,'40#c',71.488]
+    ],
+    '工字钢': [
+      [null,'10#',11.261],[null,'12#',13.987],[null,'12.6#',14.223],
+      [null,'14#',16.890],[null,'16#',20.513],[null,'18#',24.143],
+      [null,'20#a',27.929],[null,'20#b',31.069],
+      [null,'22#a',33.070],[null,'22#b',36.524],
+      [null,'25#a',38.105],[null,'25#b',42.030],
+      [null,'28#a',43.492],[null,'28#b',47.888],
+      [null,'30#a',48.084],[null,'30#b',52.794],[null,'30#c',57.504],
+      [null,'32#a',52.717],[null,'32#b',57.741],[null,'32#c',62.765],
+      [null,'36#a',60.037],[null,'36#b',65.689],[null,'36#c',71.341],
+      [null,'40#a',67.598],[null,'40#b',73.878],[null,'40#c',80.158],
+      [null,'45#a',80.420],[null,'45#b',87.485],[null,'45#c',94.550],
+      [null,'50#a',93.654],[null,'50#b',101.504],[null,'50#c',109.354],
+      [null,'56#a',106.316],[null,'56#b',115.108],[null,'56#c',123.900],
+      [null,'63#a',121.407],[null,'63#b',131.298],[null,'63#c',141.189]
+    ],
+    'H钢': [
+      ['HW','HW100×100×6×8',17.2],['HW','HW125×125×6.5×9',23.8],
+      ['HW','HW150×150×7×10',31.9],['HW','HW175×175×7.5×11',40.3],
+      ['HW','HW200×200×8×12',50.5],['HW','HW200×204×12×12',56.7],
+      ['HW','HW250×250×9×14',72.4],['HW','HW250×255×14×14',82.2],
+      ['HW','HW294×302×12×12',85.0],['HW','HW300×300×10×15',94.5],
+      ['HW','HW300×305×15×15',106],['HW','HW344×348×10×16',115],
+      ['HW','HW350×350×12×19',137],['HW','HW388×402×15×15',141],
+      ['HW','HW394×398×11×18',147],['HW','HW400×400×13×21',172],
+      ['HW','HW400×408×21×21',197],['HW','HW414×405×18×28',233],
+      ['HW','HW428×407×20×35',284],['HW','HW458×417×30×50',415],
+      ['HW','HW498×432×45×70',605],
+      ['HM','HM150×100×6×9',21.4],['HM','HM200×150×6×9',31.2],
+      ['HM','HM250×175×7×11',44.1],['HM','HM300×200×8×12',57.3],
+      ['HM','HM350×250×9×14',79.7],['HM','HM400×300×10×16',107],
+      ['HM','HM450×300×11×18',124],['HM','HM500×300×11×18',129],
+      ['HM','HM550×300×11×18',151],['HM','HM600×300×12×20',175],
+      ['HN','HN100×50×5×7',9.54],['HN','HN125×60×6×8',13.3],
+      ['HN','HN150×75×5×7',14.3],['HN','HN175×90×5×8',18.2],
+      ['HN','HN200×100×5.5×8',21.7],['HN','HN250×125×6×9',29.6],
+      ['HN','HN300×150×6.5×9',36.7],['HN','HN350×175×7×11',50.0],
+      ['HN','HN400×200×8×13',66.0],['HN','HN450×200×9×14',76.5],
+      ['HN','HN500×200×10×16',89.6],['HN','HN600×200×11×17',106],
+      ['HN','HN600×200×12×20',120],['HN','HN700×300×13×24',185],
+      ['HN','HN800×300×14×26',210],['HN','HN900×300×16×28',243]
+    ]
+  };
+
+  var $  = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+  /* ---------- 工具 ---------- */
+  // 提取字符串中的所有数字（支持 40*20*2、500×10、12.6# 等写法）
+  function nums(s){
+    var m = String(s||'').match(/\d+(?:\.\d+)?/g);
+    return m ? m.map(Number) : [];
+  }
+  // 型号规范化：去掉分隔符与 # 后大写，用于匹配「14#a / 14a / 14-a」等写法
+  function norm(s){
+    return String(s||'').replace(/[\s*×xX#_\-]/g,'').toUpperCase();
+  }
+
+  /* ---------- 型号库预处理与查表 ---------- */
+  var SPEC_LIB = (function(){
+    var out = {};
+    Object.keys(LIB_RAW).forEach(function(t){
+      out[t] = LIB_RAW[t].map(function(it){
+        return { g:it[0], s:it[1], w:it[2], k:norm(it[1]), nk:nums(it[1]).join(',') };
+      });
+    });
+    return out;
+  })();
+  // 先按「规范化型号」精确匹配（可区分 14#a / 14#b），再退化为「数字序列」匹配
+  function matchLib(type, spec){
+    var lib = SPEC_LIB[type];
+    if(!lib || !spec) return null;
+    var sk = norm(spec), nk = nums(spec).join(','), i, hit = null;
+    if(!sk && !nk) return null;
+    for(i = 0; i < lib.length; i++){ if(lib[i].k === sk){ hit = lib[i]; break; } }
+    if(!hit){ for(i = 0; i < lib.length; i++){ if(lib[i].nk === nk){ hit = lib[i]; break; } } }
+    return hit;
+  }
+  // 规格规范化：方管/角钢 的「宽*高*壁厚」按升序排列；钢板 厚度取最小并置末。
+  // 目的：40*20*2 与 20*40*2 视为同一种材料（统计合并、显示统一）。
+  function canonSpec(type, spec){
+    var n = nums(spec);
+    if((type === '方管' || type === '角钢') && n.length >= 3){
+      var d = n.slice(0, 2).sort(function(x, y){ return x - y; });
+      return d[0] + '*' + d[1] + '*' + n[2];
+    }
+    if(type === '钢板' && n.length >= 3){
+      var arr = n.slice(), th = Math.min.apply(null, arr);
+      arr.splice(arr.indexOf(th), 1);
+      arr.sort(function(x, y){ return x - y; });
+      return arr[0] + '*' + arr[1] + '*' + th;
+    }
+    return spec;
+  }
+  function fmt(n, d){
+    if(n === null || n === undefined || !isFinite(n)) return '';
+    if(d === undefined) d = 2;
+    return String(parseFloat(n.toFixed(d)));
+  }
+  function num(v){ var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  // 导出 Excel 时转为数值型（便于在表格内直接求和计算）
+  function N(v){ var n = parseFloat(v); return isFinite(n) ? n : ''; }
+  function esc(s){
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+  function toast(msg){
+    var t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+
+  /* =========== 1. 延米重计算引擎 =========== */
+  // 返回 { w:数值|null, unit:'kg/m'|'kg/个', piece:是否按件, msg:提示 }
+  function calcUnitWeight(type, spec){
+    var n = nums(spec), r = { w:null, unit:'kg/m', piece:false, msg:'' };
+    if(!n.length) return r;
+
+    if(type === '方管'){
+      if(n.length >= 3){
+        var dims = [n[0], n[1]].sort(function(x,y){ return x-y; });   // 宽/高升序：40*20*2 与 20*40*2 同材
+        var a=dims[0], b=dims[1], t=n[2];
+        var area = 2*t*(a + b - 2*t);                                  // 截面 = 中线周长 × 壁厚（恒非负）
+        r.w = Math.max(0, area) * K;
+        if(area < 0) r.msg = '壁厚过大，截面无效';
+        return r;
+      }
+      if(n.length === 2){ var a2=n[0], t2=n[1];
+        r.w = Math.max(0, 4*t2*(a2 - t2)) * K; return r; }            // 视作等壁厚方钢
+      r.msg = '请填写 宽*高*壁厚'; return r;
+    }
+
+    if(type === '圆管'){
+      if(n.length >= 2){ var D=n[0], tt=n[1];
+        r.w = Math.max(0, Math.PI/4 * (D*D - (D-2*tt)*(D-2*tt))) * K; return r; }
+      r.w = Math.PI/4 * n[0]*n[0] * K; r.msg = '按实心圆钢'; return r;
+    }
+
+    if(type === '角钢'){
+      if(n.length >= 3){
+        var ld = [n[0], n[1]].sort(function(x,y){ return x-y; });      // 两腿升序：a*b*t 与 b*a*t 同材
+        r.w = n[2]*(ld[0] + ld[1] - n[2]) * K; return r; }
+      if(n.length === 2){ r.w = n[1]*(2*n[0]-n[1]) * K; return r; }
+      r.msg = '请填写 a*b*t'; return r;
+    }
+
+    // 槽钢 / H钢 / 工字钢：优先查型号库（国标理论重量）
+    if(type === '槽钢'){
+      var sc = matchLib('槽钢', spec);
+      if(sc){ r.w = sc.w; r.msg = '查表 ' + sc.s; return r; }
+      r.w = n[0]; r.msg = '库外型号，按第一组数字估算'; return r;
+    }
+
+    if(type === 'H钢' || type === '工字钢'){
+      var hb = matchLib(type, spec);
+      if(hb){ r.w = hb.w; r.msg = '查表 ' + hb.s; return r; }
+      if(n.length >= 4){ var h=n[0], bb=n[1], tw=n[2], tf=n[3];
+        r.w = (tw*(h-2*tf) + 2*bb*tf) * K; r.msg = '按截面计算'; return r; }
+      r.w = n[0]; r.msg = '按型号估算'; return r;
+    }
+
+    if(type === '钢板'){
+      if(n.length >= 3){
+        var v = n.slice(0,3).slice();
+        var th = Math.min.apply(null, v);            // 厚度取最小值
+        v.splice(v.indexOf(th), 1);
+        r.w = (v[0]/1000) * (v[1]/1000) * (th/1000) * DENSITY;
+        r.unit = 'kg/个'; r.piece = true; return r;
+      }
+      if(n.length === 2){
+        var w1 = Math.max(n[0], n[1]), t1 = Math.min(n[0], n[1]);
+        r.w = (w1/1000) * (t1/1000) * DENSITY; return r;
+      }
+      r.msg = '请填写 长*宽*厚 或 宽*厚'; return r;
+    }
+    return r;
+  }
+
+  /* =========== 2. 表格交互 =========== */
+  var tbody = $('#tbody');
+
+  function typeOptions(sel){
+    return TYPES.map(function(t){
+      return '<option value="'+t+'"'+(t===sel?' selected':'')+'>'+t+'</option>';
+    }).join('');
+  }
+
+  /* ---------- 规格单元格：槽钢 / H钢 / 工字钢为型号下拉，其余为自由输入 ---------- */
+  var DL_ID = { '槽钢':'dl-channel', 'H钢':'dl-hbeam', '工字钢':'dl-ibeam' };
+  var PH = { '方管':'40*20*2', '圆管':'60*3', '角钢':'50*5', '钢板':'500*300*10', '自定义':'自定义型号' };
+
+  function libHas(type, value){
+    var lib = SPEC_LIB[type];
+    if(!lib) return false;
+    for(var i = 0; i < lib.length; i++){ if(lib[i].s === value) return true; }
+    return false;
+  }
+
+  function specHtml(type, value){
+    var lib = SPEC_LIB[type];
+    // 无型号库，或当前值不在库中（手输过）→ 文本框模式
+    if(!lib || value === '__custom' || (value && !libHas(type, value))){
+      var ph = PH[type] || PH['自定义'];
+      return '<span class="spec-wrap">' +
+             '<input class="f-spec" type="text" value="'+esc(value === '__custom' ? '' : value)+
+             '" placeholder="'+esc(ph)+'"'+(lib ? ' list="'+DL_ID[type]+'"' : '')+' autocomplete="off">' +
+             (lib ? '<button type="button" class="mini-btn" data-act="tosel" title="返回型号列表">▾</button>' : '') +
+             '</span>';
+    }
+    // 型号库下拉模式
+    var groups = {}, order = [];
+    lib.forEach(function(it){
+      var g = it.g || '';
+      if(!groups[g]){ groups[g] = []; order.push(g); }
+      groups[g].push(it);
+    });
+    var html = '<select class="f-spec">' +
+               '<option value=""'+(value ? '' : ' selected')+'>请选择型号…</option>';
+    order.forEach(function(g){
+      if(g) html += '<optgroup label="'+esc(g)+'">';
+      groups[g].forEach(function(it){
+        // 只显示型号，不显示延米重
+        html += '<option value="'+esc(it.s)+'"'+(it.s === value ? ' selected' : '')+'>'+esc(it.s)+'</option>';
+      });
+      if(g) html += '</optgroup>';
+    });
+    html += '<option value="__custom">自定义输入…</option></select>';
+    return html;
+  }
+
+  // 切换类型后重建规格控件：旧值能在新库里匹配到就沿用标准型号，否则回到下拉
+  function rebuildSpec(tr){
+    var type = $('.f-type', tr).value;
+    var td   = $('.spec-cell', tr);
+    var old  = $('.f-spec', td);
+    var val  = old ? String(old.value).trim() : '';
+    if(val && SPEC_LIB[type] && !libHas(type, val)){
+      var m = matchLib(type, val);
+      val = m ? m.s : '';
+    }
+    td.innerHTML = specHtml(type, val);
+  }
+
+  function addRow(){
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="idx"></td>' +
+      '<td><select class="f-type">'+typeOptions('方管')+'</select></td>' +
+      '<td class="spec-cell">'+specHtml('方管','')+'</td>' +
+      '<td class="mw-cell"><input class="f-mw" type="number" step="0.001" min="0"><span class="u">kg/m</span></td>' +
+      '<td><input class="f-len" type="number" step="1" min="0" placeholder="0"></td>' +
+      '<td><input class="f-qty" type="number" step="1" min="0" value="1"></td>' +
+      '<td><input class="f-tlen" type="text" readonly tabindex="-1"></td>' +
+      '<td><input class="f-tw" type="text" readonly tabindex="-1"></td>';
+    tbody.appendChild(tr);
+    reindex();
+    return tr;
+  }
+
+  function reindex(){
+    $$('#tbody tr').forEach(function(tr, i){ $('.idx', tr).textContent = i + 1; });
+  }
+
+  // 延米重是否可编辑：默认只读；仅当 槽钢 / H钢 / 工字钢 且规格「不在下拉列表内」时允许手工录入。
+  // 判定依据：控件类型。型号库类型下，规格控件只有两种形态——
+  //   1) <select> 下拉：选中项必为库内型号（或空）-> 只读；
+  //   2) <input>  文本框：由用户选「自定义输入…」或旧值库外进入 -> 视为「不在下拉内」-> 可编辑。
+  // 直接以控件形态判定，避免 matchLib 的数字键回退把 20# 误判命中 20#a 之类导致无法编辑。
+  function mwEditable(tr){
+    var type = $('.f-type', tr).value;
+    if(type !== '槽钢' && type !== 'H钢' && type !== '工字钢') return false;
+    var specEl = $('.f-spec', tr);
+    if(specEl.tagName !== 'INPUT') return false;   // 下拉模式：值必在库内 -> 只读
+    return specEl.value.trim() !== '';             // 文本框模式：库外/自定义 -> 可编辑
+  }
+
+  // 计算单行（延米重 -> 总长 -> 总重）
+  function calcRow(tr){
+    var typeSel = $('.f-type', tr), specIn = $('.f-spec', tr), mwIn = $('.f-mw', tr),
+        lenIn   = $('.f-len', tr),   qtyIn  = $('.f-qty', tr),
+        tlenIn  = $('.f-tlen', tr),  twIn   = $('.f-tw', tr);
+
+    var type = typeSel.value, spec = specIn.value.trim();
+    var res  = calcUnitWeight(type, spec);
+
+    // 延米重：默认只读不可编辑；仅 槽钢/H钢/工字钢 的「库外/自定义」规格允许手工录入
+    var editable = mwEditable(tr);
+    mwIn.readOnly = !editable;
+    mwIn.classList.toggle('mw-lock', !editable);
+    if(!editable){
+      mwIn.dataset.manual = '';                       // 不可编辑 -> 始终自动
+      mwIn.value = (res.w === null) ? '' : fmt(res.w, 4);
+    }else if(mwIn.dataset.manual !== '1'){
+      mwIn.value = (res.w === null) ? '' : fmt(res.w, 4);   // 库外：预填估算值，供用户微调
+    }
+    mwIn.dataset.unit = res.unit;
+    $('.mw-cell .u', tr).textContent = res.unit;
+
+    // 钢板按件时：单长置灰不可编辑
+    var piece = res.piece;
+    lenIn.disabled = piece;
+    if(piece){ lenIn.value = ''; }
+    else if(lenIn.disabled){ lenIn.disabled = false; }
+
+    var mw  = num(mwIn.value);
+    var len = num(lenIn.value);
+    var qty = num(qtyIn.value);
+
+    var tlen, tw;
+    if(piece){
+      tlen = qty;                       // 总长 = 数量（个）
+      tw   = mw * qty;                  // 总重 = 单件重 × 个数
+    }else{
+      tlen = len * qty;                 // mm
+      tw   = mw * tlen / 1000;          // kg
+    }
+
+    // 无任何输入时不显示 0，保持空白
+    var blank = (!spec && !mwIn.value && !lenIn.value);
+    tlenIn.value = blank ? '' : fmt(tlen, 1);
+    twIn.value   = blank ? '' : fmt(tw, 3);
+
+    // 规格异常提示
+    specIn.title = res.msg ? res.msg : '';
+    specIn.style.borderColor = (spec && res.w === null) ? '#fca5a5' : '';
+  }
+
+  function calcAll(){ $$('#tbody tr').forEach(calcRow); }
+
+  // 事件委托：input —— 处理「规格解锁延米重 / 手改延米重则锁定」的顺序问题
+  tbody.addEventListener('input', function(e){
+    var c = e.target.classList;
+    if(c.contains('f-spec') || c.contains('f-mw')){
+      // 改规格 -> 解除锁定恢复自动计算；手改延米重 -> 锁定不再覆盖
+      $('.f-mw', e.target.closest('tr')).dataset.manual = c.contains('f-mw') ? '1' : '';
+    }
+    calcRow(e.target.closest('tr'));
+  });
+  tbody.addEventListener('change', function(e){
+    var tr = e.target.closest('tr');
+    var c  = e.target.classList;
+    // 切换类型 -> 解除锁定、重建规格控件（下拉/文本框）、重新自动计算
+    if(c.contains('f-type')){
+      $('.f-mw', tr).dataset.manual = '';
+      rebuildSpec(tr);
+    }
+    // 下拉中选了「自定义输入…」-> 换成文本框并聚焦
+    if(c.contains('f-spec') && e.target.tagName === 'SELECT' && e.target.value === '__custom'){
+      $('.spec-cell', tr).innerHTML = specHtml($('.f-type', tr).value, '__custom');
+      var inp = $('.f-spec', tr);
+      if(inp) inp.focus();
+    }
+    calcRow(tr);
+  });
+  // 「▾」返回型号列表
+  tbody.addEventListener('click', function(e){
+    var btn = e.target.closest('.mini-btn');
+    if(!btn) return;
+    var tr = btn.closest('tr');
+    $('.spec-cell', tr).innerHTML = specHtml($('.f-type', tr).value, '');
+    calcRow(tr);
+  });
+  // 规格输入框失焦时规范化：方管/角钢/钢板 的「宽*高*壁厚」自动按升序排列，
+  // 使 40*20*2 与 20*40*2 视为同一种材料（统计合并、显示统一）
+  tbody.addEventListener('focusout', function(e){
+    if(!e.target.classList.contains('f-spec')) return;
+    var tr = e.target.closest('tr');
+    var raw = e.target.value.trim();
+    var cs = canonSpec($('.f-type', tr).value, raw);
+    if(cs && cs !== raw){ e.target.value = cs; calcRow(tr); }
+  });
+
+  $('#btnAdd').addEventListener('click', function(){ addRow().querySelector('.f-spec').focus(); });
+  $('#btnDel').addEventListener('click', function(){
+    var rows = $$('#tbody tr');
+    if(rows.length <= 1){ toast('至少保留一行'); return; }
+    rows[rows.length-1].remove(); reindex();
+  });
+
+  /* =========== 3. 统计计算 =========== */
+  var lastStat = null;
+
+  function collectRows(){
+    return $$('#tbody tr').map(function(tr){
+      var mw = $('.f-mw', tr);
+      return {
+        type : $('.f-type', tr).value,
+        spec : $('.f-spec', tr).value.trim(),
+        mw   : num(mw.value),
+        unit : mw.dataset.unit || 'kg/m',
+        len  : num($('.f-len', tr).value),
+        qty  : num($('.f-qty', tr).value),
+        tlen : num($('.f-tlen', tr).value),
+        tw   : num($('.f-tw', tr).value),
+        piece: $('.f-len', tr).disabled
+      };
+    }).filter(function(r){ return r.spec || r.mw || r.tw || r.len; });   // 跳过完全空行
+  }
+
+  function computeStats(){
+    var rows = collectRows();
+    var order = [], map = {};
+    rows.forEach(function(r){
+      var key = r.type + '|' + canonSpec(r.type, r.spec);
+      if(!map[key]){
+        map[key] = { type:r.type, spec:canonSpec(r.type, r.spec), unit:r.unit, piece:r.piece, tlen:0, tw:0, rows:0 };
+        order.push(key);
+      }
+      var g = map[key];
+      g.tlen += r.tlen; g.tw += r.tw; g.rows++;
+      if(!g.mw && r.mw) g.mw = r.mw;
+    });
+
+    var groups = order.map(function(k){ return map[k]; });
+
+    // 按类型小计
+    var typeOrder = [], tmap = {};
+    groups.forEach(function(g){
+      if(!tmap[g.type]){ tmap[g.type] = { type:g.type, tw:0, len:0, pieces:0 }; typeOrder.push(g.type); }
+      var t = tmap[g.type];
+      t.tw += g.tw;
+      if(g.piece) t.pieces += g.tlen; else t.len += g.tlen;
+    });
+
+    var totalW   = groups.reduce(function(s,g){ return s + g.tw; }, 0);
+    var totalLen = groups.reduce(function(s,g){ return s + (g.piece ? 0 : g.tlen); }, 0);
+    var totalPc  = groups.reduce(function(s,g){ return s + (g.piece ? g.tlen : 0); }, 0);
+
+    return {
+      rows: rows, groups: groups,
+      byType: typeOrder.map(function(t){ return tmap[t]; }),
+      totalW: totalW, totalLen: totalLen, totalPieces: totalPc,
+      time: new Date()
+    };
+  }
+
+  function renderStat(st){
+    var box = $('#statBody');
+    /* 【V0.2.8】统计结果栏与导出栏联动显隐：有统计表格才显示，无结果时暂时隐藏 */
+    var hasResult = st.groups.length > 0;
+    $('#statCard').hidden = !hasResult;
+    $('#exportCard').hidden = !hasResult;
+    if(!st.groups.length){
+      box.innerHTML = '<div class="empty">没有可统计的数据，请先在明细表中填写内容。</div>';
+      return;
+    }
+    var html = '<div class="table-scroll"><table class="stat"><thead><tr>' +
+      '<th>类型</th><th>规格尺寸</th><th>延米重</th><th>总长合计</th><th>总重合计</th><th>明细行数</th>' +
+      '</tr></thead><tbody>';
+
+    st.groups.forEach(function(g){
+      html += '<tr>' +
+        '<td>'+esc(g.type)+'</td>' +
+        '<td class="l">'+esc(g.spec || '—')+'</td>' +
+        '<td>'+fmt(g.mw, 3)+' <small style="color:#000">'+esc(g.unit)+'</small></td>' +
+        '<td>'+fmt(g.tlen, 1)+' <small style="color:#000">'+(g.piece ? '个' : 'mm')+'</small></td>' +
+        '<td><b>'+fmt(g.tw, 3)+'</b> kg</td>' +
+        '<td>'+g.rows+'</td>' +
+      '</tr>';
+    });
+
+    html += '</tbody><tfoot><tr>' +
+      '<td colspan="3">合计</td>' +
+      '<td>'+fmt(st.totalLen, 1)+' mm' + (st.totalPieces ? ' ／ '+fmt(st.totalPieces,0)+' 个' : '')+'</td>' +
+      '<td>'+fmt(st.totalW, 3)+' kg</td>' +
+      '<td>'+st.rows.length+'</td>' +
+    '</tr></tfoot></table></div>';
+
+    html += '<div class="chips">' + st.byType.map(function(t){
+      var extra = t.len ? '（' + fmt(t.len,0) + ' mm）'
+                : (t.pieces ? '（' + fmt(t.pieces,0) + ' 个）' : '');
+      return '<span class="chip">'+esc(t.type)+'：<b>'+fmt(t.tw,2)+' kg</b>' + extra + '</span>';
+    }).join('') + '</div>';
+
+    html += '<div class="total-box">' +
+      '<div class="item"><span>材料总重量</span><b>'+fmt(st.totalW,3)+' kg</b></div>' +
+      '<div class="item"><span>型材总长度</span><b>'+fmt(st.totalLen/1000,3)+' m</b><span>'+fmt(st.totalLen,0)+' mm</span></div>' +
+      '<div class="item"><span>钢板件数</span><b>'+fmt(st.totalPieces,0)+' 个</b></div>' +
+      '<div class="item"><span>规格种类 / 明细行</span><b>'+st.groups.length+' / '+st.rows.length+'</b></div>' +
+    '</div>';
+
+    box.innerHTML = html;
+  }
+
+  $('#btnCalc').addEventListener('click', function(){
+    calcAll();
+    lastStat = computeStats();
+    renderStat(lastStat);
+    toast('统计完成：共 ' + lastStat.groups.length + ' 种规格');
+  });
+
+  /* =========== 4. 导出 PNG（原生 Canvas 绘制） =========== */
+  function exportPNG(){
+    calcAll();
+    var st = computeStats();
+    lastStat = st;
+    renderStat(st);
+
+    var PAD = 36, FONT = '"Microsoft YaHei","PingFang SC",sans-serif';
+    var cols = [
+      { t:'类型',   w:92,  a:'c' },
+      { t:'规格尺寸', w:168, a:'l' },
+      { t:'延米重',  w:126, a:'c' },
+      { t:'单长(mm)', w:104, a:'c' },
+      { t:'数量',   w:92,  a:'c' },
+      { t:'总长',   w:126, a:'c' },
+      { t:'总重(kg)', w:118, a:'c' }
+    ];
+    var TW = cols.reduce(function(s,c){ return s + c.w; }, 0);
+    var W  = TW + PAD*2;
+    var ROW = 32, HEAD = 34, TITLE = 34;
+
+    // 明细行
+    var detail = st.rows.map(function(r){
+      return [ r.type, r.spec || '—',
+               r.mw ? fmt(r.mw,3)+' '+r.unit : '',
+               r.piece ? '—' : (r.len ? fmt(r.len,0) : ''),
+               r.qty ? fmt(r.qty,0) : '',
+               r.tlen ? fmt(r.tlen,1)+(r.piece ? ' 个' : ' mm') : '',
+               fmt(r.tw,3) ];
+    });
+
+    var scols = [
+      { t:'类型', w:92 }, { t:'规格尺寸', w:180 }, { t:'延米重', w:130 },
+      { t:'总长合计', w:150 }, { t:'总重合计(kg)', w:140 }, { t:'明细行数', w:100 }
+    ];
+    var STW = scols.reduce(function(s,c){ return s + c.w; }, 0);
+    if(STW + PAD*2 > W) W = STW + PAD*2;
+    var statRows = st.groups.map(function(g){
+      return [ g.type, g.spec || '—', fmt(g.mw,3)+' '+g.unit,
+               fmt(g.tlen,1)+(g.piece ? ' 个' : ' mm'), fmt(g.tw,3), String(g.rows) ];
+    });
+
+    var H = PAD + TITLE + 26 + 14 + HEAD + detail.length*ROW + 10
+          + 30 + 12 + HEAD + statRows.length*ROW + ROW + 14
+          + 46 + PAD;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cv = document.createElement('canvas');
+    cv.width = W * dpr; cv.height = H * dpr;
+    var ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline = 'middle';
+
+    var y = PAD;
+
+    // 标题
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 22px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText('钢结构材料重量与长度统计表', W/2, y + 14);
+    y += TITLE;
+    ctx.font = '12px ' + FONT; ctx.fillStyle = '#6b7280';
+    ctx.textAlign = 'left';  ctx.fillText('版本 ' + VERSION + ' · 钢材密度 7850 kg/m³', PAD, y);
+    ctx.textAlign = 'right'; ctx.fillText('生成时间：' + fmtDate(st.time), W - PAD, y);
+    y += 26;
+
+    function drawHead(cs, x, yy, h){
+      ctx.fillStyle = '#e8eef6';
+      ctx.fillRect(x, yy, cs.reduce(function(s,c){return s+c.w;},0), h);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+      ctx.strokeRect(x+0.5, yy+0.5, cs.reduce(function(s,c){return s+c.w;},0)-1, h-1);
+      var cx = x;
+      cs.forEach(function(c, i){
+        if(i){ ctx.beginPath(); ctx.moveTo(cx+0.5, yy); ctx.lineTo(cx+0.5, yy+h); ctx.stroke(); }
+        ctx.fillStyle = '#1e293b'; ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center';
+        ctx.fillText(c.t, cx + c.w/2, yy + h/2);
+        cx += c.w;
+      });
+    }
+    function clipText(txt, maxw){
+      var s = String(txt);
+      if(ctx.measureText(s).width <= maxw) return s;
+      while(s.length > 1 && ctx.measureText(s + '…').width > maxw) s = s.slice(0, -1);
+      return s + '…';
+    }
+    function drawRows(cs, rows, x, yy, h){
+      var total = cs.reduce(function(s,c){return s+c.w;},0);
+      rows.forEach(function(row, ri){
+        var ry = yy + ri*h;
+        if(ri % 2 === 1){ ctx.fillStyle = '#fafbfc'; ctx.fillRect(x, ry, total, h); }
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        ctx.strokeRect(x+0.5, ry+0.5, total-1, h-1);
+        var cx = x;
+        cs.forEach(function(c, i){
+          if(i){ ctx.beginPath(); ctx.moveTo(cx+0.5, ry); ctx.lineTo(cx+0.5, ry+h); ctx.strokeStyle='#e2e8f0'; ctx.stroke(); }
+          var val = row[i] === undefined ? '' : row[i];
+          ctx.font = (i === 6 ? 'bold ' : '') + '13px ' + FONT;
+          ctx.fillStyle = i === 6 ? '#1d4ed8' : '#1f2937';
+          ctx.textAlign = 'center';
+          var text = clipText(val, c.w - 12);
+          ctx.fillText(text, cx + c.w/2, ry + h/2);
+          cx += c.w;
+        });
+      });
+      return yy + rows.length*h;
+    }
+
+    // 明细表
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 14px ' + FONT; ctx.textAlign = 'left';
+    ctx.fillText('一、材料明细', PAD, y + 8);
+    y += 14;
+    drawHead(cols, PAD, y, HEAD);
+    y = drawRows(cols, detail, PAD, y + HEAD, ROW);
+    y += 26;
+
+    // 统计表
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 14px ' + FONT; ctx.textAlign = 'left';
+    ctx.fillText('二、统计结果（按类型 + 规格汇总）', PAD, y + 8);
+    y += 14;
+    drawHead(scols, PAD, y, HEAD);
+    y = drawRows(scols, statRows, PAD, y + HEAD, ROW);
+
+    // 合计行
+    var total = scols.reduce(function(s,c){return s+c.w;},0);
+    ctx.fillStyle = '#dbeafe'; ctx.fillRect(PAD, y, total, ROW);
+    ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(PAD+0.5, y+0.5, total-1, ROW-1);
+    ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center';
+    ctx.fillText('合计', PAD + (scols[0].w + scols[1].w + scols[2].w)/2, y + ROW/2);
+    ctx.fillText(fmt(st.totalLen,1)+' mm' + (st.totalPieces ? ' / '+fmt(st.totalPieces,0)+' 个' : ''),
+                 PAD + scols[0].w + scols[1].w + scols[2].w + scols[3].w/2, y + ROW/2);
+    ctx.fillText(fmt(st.totalW,3) + ' kg',
+                 PAD + scols[0].w + scols[1].w + scols[2].w + scols[3].w + scols[4].w/2, y + ROW/2);
+    y += ROW + 14;
+
+    // 总计条
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(PAD, y, total, 40);
+    ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(PAD+0.5, y+0.5, total-1, 39);
+    ctx.fillStyle = '#334155'; ctx.font = '13px ' + FONT; ctx.textAlign = 'left';
+    ctx.fillText('材料总重量：', PAD + 14, y + 20);
+    ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 18px ' + FONT;
+    ctx.fillText(fmt(st.totalW,3) + ' kg', PAD + 96, y + 20);
+    ctx.fillStyle = '#475569'; ctx.font = '13px ' + FONT;
+    ctx.fillText('型材总长 ' + fmt(st.totalLen/1000,3) + ' m ／ 钢板 ' + fmt(st.totalPieces,0) + ' 个 ／ 规格 ' + st.groups.length + ' 种',
+                 PAD + 300, y + 20);
+
+    cv.toBlob(function(blob){
+      download(blob, '钢结构材料统计_' + fileDate() + '.png');
+      toast('图片已导出');
+    }, 'image/png');
+  }
+
+  /* =========== 5. 导出 XLSX（原生 ZIP + SpreadsheetML） =========== */
+  var CRC_TABLE = (function(){
+    var t = new Uint32Array(256);
+    for(var i=0;i<256;i++){ var c=i; for(var k=0;k<8;k++){ c = (c & 1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); } t[i] = c>>>0; }
+    return t;
+  })();
+  function crc32(u8){
+    var c = 0xFFFFFFFF;
+    for(var i=0;i<u8.length;i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  // ZIP（store 无压缩模式）+ UTF-8 文件名
+  function buildZip(files){
+    var enc = new TextEncoder();
+    var parts = [], central = [], offset = 0;
+    var time = 0x8000, date = 0x5A21;   // 固定时间戳，无需真实值
+    files.forEach(function(f){
+      var name = enc.encode(f.name), data = f.data, crc = crc32(data);
+      var lh = new Uint8Array(30 + name.length), dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);     dv.setUint16(8, 0, true);
+      dv.setUint16(10, time, true);      dv.setUint16(12, date, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+      dv.setUint16(26, name.length, true); dv.setUint16(28, 0, true);
+      lh.set(name, 30);
+      parts.push(lh, data);
+
+      var ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);     cv.setUint16(10, 0, true);
+      cv.setUint16(12, time, true);      cv.setUint16(14, date, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(name, 46);
+      central.push(ch);
+
+      offset += lh.length + data.length;
+    });
+    var cdSize = central.reduce(function(s,c){ return s + c.length; }, 0);
+    var eo = new Uint8Array(22), ev = new DataView(eo.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+    return new Blob(parts.concat(central, [eo]), { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function colName(i){
+    var s = '';
+    i = i + 1;
+    while(i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function sheetXml(rows){
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+    rows.forEach(function(row, ri){
+      var r = ri + 1;
+      x += '<row r="' + r + '">';
+      row.forEach(function(cell, ci){
+        if(cell === null || cell === undefined || cell === '') return;
+        var ref = colName(ci) + r;
+        var st  = (cell && cell.b) ? ' s="1"' : '';
+        var v   = (cell && typeof cell === 'object') ? cell.v : cell;
+        if(typeof v === 'number' && isFinite(v)){
+          x += '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
+        }else{
+          x += '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' +
+               esc(v) + '</t></is></c>';
+        }
+      });
+      x += '</row>';
+    });
+    return x + '</sheetData></worksheet>';
+  }
+  function buildXlsx(rows){
+    var enc = new TextEncoder();
+    var files = [
+      { name:'[Content_Types].xml', data: enc.encode(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '</Types>') },
+      { name:'_rels/.rels', data: enc.encode(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>') },
+      { name:'xl/workbook.xml', data: enc.encode(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="材料统计" sheetId="1" r:id="rId1"/></sheets></workbook>') },
+      { name:'xl/_rels/workbook.xml.rels', data: enc.encode(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '</Relationships>') },
+      { name:'xl/styles.xml', data: enc.encode(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<fonts count="2"><font><sz val="11"/><color theme="1"/><name val="宋体"/></font>' +
+        '<font><b/><sz val="11"/><color theme="1"/><name val="宋体"/></font></fonts>' +
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="常规" xfId="0" builtinId="0"/></cellStyles>' +
+        '</styleSheet>') }
+    ];
+    files.push({ name:'xl/worksheets/sheet1.xml', data: enc.encode(sheetXml(rows)) });
+    return buildZip(files);
+  }
+
+  function exportXLSX(){
+    calcAll();
+    var st = computeStats();
+    lastStat = st;
+    renderStat(st);
+
+    var B = function(v){ return { v:v, b:true }; };
+    var rows = [];
+    rows.push([B('钢结构材料重量与长度统计表  （' + VERSION + '）')]);
+    rows.push(['生成时间：' + fmtDate(st.time) + '    钢材密度：7850 kg/m³']);
+    rows.push([]);
+    rows.push([B('一、材料明细')]);
+    rows.push([B('类型'), B('规格尺寸'), B('延米重'), B('单位'), B('单长(mm)'), B('数量'), B('总长'), B('长度单位'), B('总重(kg)')]);
+    st.rows.forEach(function(r){
+      rows.push([ r.type, r.spec || '—', N(fmt(r.mw,3)), r.unit,
+                  r.piece ? '—' : (r.len ? N(fmt(r.len,0)) : ''),
+                  r.qty ? N(fmt(r.qty,0)) : '',
+                  N(fmt(r.tlen,1)), r.piece ? '个' : 'mm',
+                  N(fmt(r.tw,3)) ]);
+    });
+    rows.push([]);
+    rows.push([B('二、统计结果（按类型 + 规格汇总）')]);
+    rows.push([B('类型'), B('规格尺寸'), B('延米重'), B('单位'), B('总长合计'), B('长度单位'), B('总重合计(kg)'), B('明细行数')]);
+    st.groups.forEach(function(g){
+      rows.push([ g.type, g.spec || '—', N(fmt(g.mw,3)), g.unit,
+                  N(fmt(g.tlen,1)), g.piece ? '个' : 'mm', N(fmt(g.tw,3)), N(g.rows) ]);
+    });
+    rows.push([B('合计'), '', '', '', B(N(fmt(st.totalLen,1))), 'mm/个', B(N(fmt(st.totalW,3))), B(N(st.rows.length))]);
+    rows.push([]);
+    rows.push([B('三、按类型小计')]);
+    rows.push([B('类型'), B('总重合计(kg)'), B('型材总长(mm)'), B('钢板件数(个)')]);
+    st.byType.forEach(function(t){
+      rows.push([ t.type, N(fmt(t.tw,3)), N(fmt(t.len,1)), N(fmt(t.pieces,0)) ]);
+    });
+    rows.push([]);
+    rows.push([B('材料总重量'), B(N(fmt(st.totalW,3))), 'kg', B('型材总长'), B(N(fmt(st.totalLen/1000,3))), 'm',
+               B('钢板'), B(N(fmt(st.totalPieces,0))), '个']);
+
+    download(buildXlsx(rows), '钢结构材料统计_' + fileDate() + '.xlsx');
+    toast('Excel 已导出');
+  }
+
+  /* =========== 6. 通用下载 / 日期 =========== */
+  function download(blob, filename){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
+  }
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(d){
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) +
+           ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function fileDate(){
+    var d = new Date();
+    return d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate());
+  }
+
+  $('#btnImg').addEventListener('click', exportPNG);
+  $('#btnXlsx').addEventListener('click', exportXLSX);
+
+  /* =========== 7. 初始化 =========== */
+  // 注入共用型号候选（供「自定义输入」模式下的输入提示）
+  (function injectDatalists(){
+    var box = document.createElement('div');
+    box.style.display = 'none';
+    Object.keys(SPEC_LIB).forEach(function(t){
+      var dl = document.createElement('datalist');
+      dl.id = DL_ID[t];
+      // 候选列表同样只显示型号，不显示延米重
+      dl.innerHTML = SPEC_LIB[t].map(function(it){
+        return '<option value="'+esc(it.s)+'"></option>';
+      }).join('');
+      box.appendChild(dl);
+    });
+    document.body.appendChild(box);
+  })();
+
+  for(var i = 0; i < 6; i++) addRow();
+  calcAll();
+
+  // 预置一组示例数据，便于直接查看计算效果
+  (function demo(){
+    var d = [
+      ['方管', '40*20*2',        1500, 12],
+      ['圆管', '60*3',           2000,  6],
+      ['角钢', '50*5',           1200,  8],
+      ['槽钢', '10#',            3000,  4],
+      ['H钢', 'HN300×150×6.5×9', 6000,  2],
+      ['钢板', '500*300*10',        0, 20]
+    ];
+    var trs = $$('#tbody tr');
+    d.forEach(function(r, i){
+      var tr = trs[i]; if(!tr) return;
+      $('.f-type', tr).value = r[0];
+      rebuildSpec(tr);                 // 按类型渲染成下拉或文本框
+      $('.f-spec', tr).value = r[1];
+      if(r[2]) $('.f-len', tr).value = r[2];
+      $('.f-qty', tr).value = r[3];
+    });
+    calcAll();
+  })();
+
+  // 暴露给控制台，便于调试
+  window.__steel = { calcUnitWeight: calcUnitWeight, computeStats: computeStats };
+})();
+</script>
+</body>
+</html>
